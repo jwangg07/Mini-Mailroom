@@ -541,6 +541,30 @@ def test_mail_routes_authenticate_scope_user_and_protect_send(monkeypatch):
         )
 
 
+@pytest.mark.parametrize(
+    "query, filters",
+    [
+        ("folder=sent", {"labelIds": "SENT"}),
+        ("folder=archive", {"q": "-in:inbox -in:sent -in:drafts -in:chats"}),
+        ("unread=true", {"labelIds": "INBOX", "q": "is:unread"}),
+    ],
+)
+def test_mail_folder_filters_use_the_authenticated_page(monkeypatch, query, filters):
+    store = MemoryAuthStore()
+    store.save_session(
+        "session",
+        Session({"id": "alice", "email": "alice@example.com"}, int(time.time()) + 600),
+    )
+    page = Mock(return_value={"messages": [], "nextPageToken": "next"})
+    monkeypatch.setattr(GmailService, "_message_page", page)
+    with TestClient(create_app(Settings(_env_file=None), store=store)) as client:
+        assert client.get(f"/api/mail/messages?{query}").status_code == 401
+        client.cookies.set(SESSION_COOKIE, "session")
+        response = client.get(f"/api/mail/messages?{query}&page_token=older")
+        assert response.json() == {"messages": [], "nextPageToken": "next"}
+        page.assert_called_once_with("alice", {"pageToken": "older", **filters}, 20)
+
+
 def test_credentials_are_not_shared_between_users(setup):
     _, _, service, session = setup
     with pytest.raises(HTTPException) as exc:

@@ -8,6 +8,7 @@ type AccountPanelProps = {
   notice: string | null
   error: string | null
   signOut: () => Promise<void>
+  loginHref?: string
 }
 
 export default function AccountPanel({
@@ -17,6 +18,7 @@ export default function AccountPanel({
   notice,
   error,
   signOut,
+  loginHref = '/auth/google/login',
 }: AccountPanelProps) {
   if (user) {
     return (
@@ -74,7 +76,7 @@ export default function AccountPanel({
         <p role="status">Checking your account…</p>
       ) : (
         <>
-          <a className="google-button" href="/auth/google/login">
+          <a className="google-button" href={loginHref}>
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="#4285F4"

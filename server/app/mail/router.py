@@ -9,7 +9,7 @@ from app.auth.security import require_origin, require_user
 from app.auth.store import AuthStore
 from app.config import Settings
 from app.mail.schemas import InlineImageRequest, MailDraft, MailLabelChange
-from app.mail.service import GmailService
+from app.mail.service import GmailService, MailFolder
 
 
 def validate_message_id(message_id: str) -> None:
@@ -25,10 +25,15 @@ def create_mail_router(
     router = APIRouter()
 
     @router.get("/api/mail/messages")
-    def inbox(request: Request, page_token: str = Query("", max_length=2048)):
+    def inbox(
+        request: Request,
+        page_token: str = Query("", max_length=2048),
+        folder: MailFolder = "inbox",
+        unread: bool = False,
+    ):
         user = require_user(request, store, settings)
         limit_requests(store, "mail", user["id"], settings.mail_requests_per_minute)
-        return mail_service().inbox(user["id"], page_token)
+        return mail_service().folder(user["id"], folder, page_token, unread=unread)
 
     @router.get("/api/mail/messages/{message_id}")
     def read_message(request: Request, message_id: str):

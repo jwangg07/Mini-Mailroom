@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { getInbox } from './api'
-import type { InboxPage } from './types'
+import type { InboxPage, MailFolder } from './types'
 
-export function useInbox() {
-  const [page, setPage] = useState<InboxPage>({
-    messages: [],
-    nextPageToken: null,
-  })
+const emptyPage: InboxPage = { messages: [], nextPageToken: null }
+
+export function useInbox(folder: MailFolder = 'inbox', unread = false) {
+  const scope = `${folder}:${unread}`
+  const [result, setResult] = useState({ scope, page: emptyPage })
+  const page = result.scope === scope ? result.page : emptyPage
   const [pageToken, setPageToken] = useState('')
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -19,12 +20,12 @@ export function useInbox() {
       setLoading(true)
       setError('')
       try {
-        const result = await getInbox(pageToken, controller.signal)
-        if (!controller.signal.aborted) setPage(result)
+        const result = await getInbox(pageToken, controller.signal, folder, unread)
+        if (!controller.signal.aborted) setResult({ scope, page: result })
       } catch (reason) {
         if (!controller.signal.aborted) {
           setError(
-            reason instanceof Error ? reason.message : 'Could not load inbox.',
+            reason instanceof Error ? reason.message : 'Could not load messages.',
           )
         }
       } finally {
@@ -35,7 +36,7 @@ export function useInbox() {
     void loadInbox()
     // Paging, refresh, and unmount must not let an older response replace this page.
     return () => controller.abort()
-  }, [pageToken, reload])
+  }, [folder, unread, pageToken, reload, scope])
 
   function refreshInbox() {
     setPageToken('')
@@ -43,9 +44,12 @@ export function useInbox() {
   }
 
   function removeMessage(id: string) {
-    setPage((current) => ({
+    setResult((current) => ({
       ...current,
-      messages: current.messages.filter((message) => message.id !== id),
+      page: {
+        ...current.page,
+        messages: current.page.messages.filter((message) => message.id !== id),
+      },
     }))
     setReload((value) => value + 1)
   }

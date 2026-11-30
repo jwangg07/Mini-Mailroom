@@ -10,9 +10,21 @@ type InboxProps = {
   refreshInbox: () => void
   showOlderMessages: () => void
   onOpenMessage: (id: string) => Promise<void>
+  title?: string
+  compact?: boolean
+  unreadOnly?: boolean
+  showRecipients?: boolean
 }
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+const shortTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+
+function displayDate(value: string, compact: boolean) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  if (compact && date.toDateString() === new Date().toDateString()) return shortTime.format(date)
+  return shortDate.format(date)
+}
 
 export default function Inbox({
   page,
@@ -24,11 +36,15 @@ export default function Inbox({
   refreshInbox,
   showOlderMessages,
   onOpenMessage,
+  title = 'Inbox',
+  compact = false,
+  unreadOnly = false,
+  showRecipients = false,
 }: InboxProps) {
   return (
     <>
-      <div className="mail-toolbar inbox-toolbar">
-        <h2>Inbox</h2>
+      {!compact && <div className="mail-toolbar inbox-toolbar">
+        <h2>{title}</h2>
         <button
           className="secondary"
           disabled={loading || updating}
@@ -36,25 +52,24 @@ export default function Inbox({
         >
           Refresh
         </button>
-      </div>
+      </div>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       {loading && (
-        <p className="inbox-status" role="status">Loading your inbox…</p>
+        <p className="inbox-status" role="status">Loading messages…</p>
       )}
       {!loading && !error && page.messages.length === 0 && (
-        <p className="inbox-status">Your inbox is empty.</p>
+        <p className="inbox-status">{unreadOnly ? 'No unread messages.' : title === 'Inbox' ? 'Your inbox is empty.' : `No ${title.toLowerCase()} messages.`}</p>
       )}
       {page.messages.length > 0 && (
         <ul className="message-list">
-          {page.messages.map((mail) => {
-            const sentAt = Date.parse(mail.date)
-            return (
+          {page.messages.map((mail) => (
               <li key={mail.id}>
                 <button
+                  id={compact ? `room-message-${mail.id}` : undefined}
                   className={mail.unread ? 'message-row unread' : 'message-row'}
                   disabled={updating}
                   aria-current={mail.id === activeId ? 'true' : undefined}
@@ -62,19 +77,18 @@ export default function Inbox({
                 >
                   <span className="message-from">
                     {mail.unread && <span className="sr-only">Unread: </span>}
-                    {mail.from}
+                    {showRecipients ? (mail.to ? `To: ${mail.to}` : 'No recipient') : mail.from}
                   </span>
                   <span className="message-subject">
                     {mail.subject || '(No subject)'}
                   </span>
                   <span className="message-snippet">{mail.snippet}</span>
                   <span className="message-date" title={mail.date}>
-                    {Number.isNaN(sentAt) ? '' : shortDate.format(sentAt)}
+                    {displayDate(mail.date, compact)}
                   </span>
                 </button>
               </li>
-            )
-          })}
+          ))}
         </ul>
       )}
       {(page.nextPageToken || pageToken) && (
