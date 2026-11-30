@@ -3,32 +3,38 @@ import type { useSession } from '../auth/useSession'
 import ComposeForm from '../mail/ComposeForm'
 import type { ComposeFormHandle } from '../mail/ComposeForm'
 import RoomAssistant from './RoomAssistant'
+import RoomDialog from './RoomDialog'
 import RoomFolder from './RoomFolder'
 import RoomOrganizer from './RoomOrganizer'
 import RoomScene from './RoomScene'
+import RoomToolbar from './RoomToolbar'
 import { stations } from './roomLayout'
 import type { Station } from './roomLayout'
 import '../mail/mail.css'
 import './room.css'
 
 type Session = ReturnType<typeof useSession>
+type MailStation = Exclude<Station, 'assistant'>
+const zoomLevels = [0.8, 1, 1.2, 1.4]
 
 export default function IsometricMailroom({ session }: { session: Session }) {
-  const [active, setActive] = useState<Station | null>(() => session.error ? 'inbox' : null)
+  const [active, setActive] = useState<MailStation | null>(null)
   const [assistantStarted, setAssistantStarted] = useState(false)
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [zoomStep, setZoomStep] = useState(1)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const composeForm = useRef<ComposeFormHandle>(null)
   const buttons = useRef<Partial<Record<Station, HTMLButtonElement>>>({})
   const userId = session.user?.id
-  const assistantOpen = active === 'assistant'
-  const mailPanelOpen = active !== null && !assistantOpen
+  const mailPanelOpen = active !== null
   const directFolder = active === 'inbox' || active === 'sent' || active === 'trash' ? active : null
   const title = active && userId
     ? active === 'compose' ? 'New message' : stations[active].label
     : 'Connect Gmail'
 
   useEffect(() => {
-    if (active && active !== 'assistant' && (active !== 'compose' || !userId)) {
+    if (active && (active !== 'compose' || !userId)) {
       titleRef.current?.focus({ preventScroll: true })
     }
   }, [active, userId])
@@ -40,18 +46,20 @@ export default function IsometricMailroom({ session }: { session: Session }) {
   }
 
   function toggleStation(station: Station) {
+    if (station === 'assistant') {
+      setAssistantStarted(true)
+      setAssistantOpen(true)
+      return
+    }
     if (active === station) {
       closePanel()
       return
     }
-    if (station === 'assistant') setAssistantStarted(true)
     setActive(station)
   }
 
   const signIn = !userId && (
     <div className="room-panel-scroll room-auth">
-      {session.error && <p className="error" role="alert">{session.error}</p>}
-      {session.notice && <p role="status">{session.notice}</p>}
       {session.loading ? (
         <p role="status">Checking your account…</p>
       ) : (
@@ -64,17 +72,24 @@ export default function IsometricMailroom({ session }: { session: Session }) {
     <main
       className="isometric-mailroom"
       data-panel-open={mailPanelOpen}
-      data-assistant-open={assistantOpen}
       aria-label="Mini Mailroom"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && active && !event.defaultPrevented && !event.nativeEvent.isComposing) {
-          event.preventDefault()
-          closePanel()
-        }
+        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+        if (!mailPanelOpen || settingsOpen || assistantOpen || event.currentTarget.querySelector(':popover-open')) return
+        event.preventDefault()
+        closePanel()
       }}
     >
+      <RoomToolbar
+        session={session}
+        canZoomOut={zoomStep > 0}
+        canZoomIn={zoomStep < zoomLevels.length - 1}
+        onZoom={(direction) => setZoomStep((step) => Math.max(0, Math.min(zoomLevels.length - 1, step + direction)))}
+        onSettings={() => setSettingsOpen(true)}
+      />
       <RoomScene
-        active={active}
+        active={assistantOpen ? 'assistant' : active}
+        zoom={zoomLevels[zoomStep]}
         onToggle={toggleStation}
         registerButton={(station, button) => {
           if (button) buttons.current[station] = button
@@ -101,25 +116,6 @@ export default function IsometricMailroom({ session }: { session: Session }) {
             <div className="room-panel-scroll room-composer" hidden={active !== 'compose'}>
               <ComposeForm key={userId} ref={composeForm} open={active === 'compose'} />
             </div>
-            {active === 'inbox' && (
-              <details className="room-account">
-                <summary>Account</summary>
-                <div className="room-account-content">
-                  <span>{session.user?.email}</span>
-                  <a href="/auth/google/login?reconnect=true">Reconnect Gmail</a>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={session.signingOut}
-                    onClick={() => void session.signOut()}
-                  >
-                    {session.signingOut ? 'Signing out…' : 'Sign out'}
-                  </button>
-                  <p>Signing out disconnects Gmail and ends your other Mini Mailroom sessions.</p>
-                  {session.error && <p className="error" role="alert">{session.error}</p>}
-                </div>
-              </details>
-            )}
           </>
         )}
       </section>
@@ -128,13 +124,26 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         started={assistantStarted}
         userId={userId}
         signIn={assistantOpen && signIn}
-        onClose={closePanel}
+        onClose={() => setAssistantOpen(false)}
         onUseDraft={(draft) => {
           if (!composeForm.current?.loadDraft(draft)) return false
+          setAssistantOpen(false)
           setActive('compose')
           return true
         }}
       />
+      <RoomDialog
+        id="room-settings"
+        className="room-settings"
+        label="Settings"
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      >
+        <header className="room-panel-heading">
+          <h1>Settings</h1>
+          <button type="button" className="room-close" aria-label="Close settings" onClick={() => setSettingsOpen(false)}>×</button>
+        </header>
+      </RoomDialog>
     </main>
   )
 }

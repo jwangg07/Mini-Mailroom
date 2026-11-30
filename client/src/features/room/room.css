@@ -5,11 +5,14 @@
   --mail-surface: var(--paper);
   --mail-border: #ded5c6;
   --mail-text-muted: #53586a;
+  --room-padding: clamp(10px, 2vw, 28px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 12px;
   align-items: center;
-  min-height: 100svh;
-  padding: clamp(10px, 2vw, 28px);
+  height: 100svh;
+  padding: var(--room-padding);
   background: var(--night);
   color: var(--ink);
   transition: grid-template-columns 200ms ease;
@@ -24,25 +27,40 @@
 }
 
 .room-stage {
-  display: grid;
-  place-items: center;
+  align-self: stretch;
   min-width: 0;
-  height: calc(100svh - clamp(20px, 4vw, 56px));
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #607096 var(--night);
   container-type: size;
 }
 
-.room-scene {
+.room-stage-content {
   --available-size: min(100cqw, 100cqh, 1000px);
+  --scene-size: calc(var(--room-fit, var(--available-size)) * var(--room-zoom));
+  display: grid;
+  place-items: center;
+  inline-size: max(100%, var(--scene-size));
+  block-size: max(100%, var(--scene-size));
+}
+
+@supports (width: round(down, 400px, 250px)) {
+  .room-stage-content {
+    --room-fit: max(min(var(--available-size), 500px), round(down, var(--available-size), 250px));
+  }
+}
+
+.room-scene {
   position: relative;
-  inline-size: var(--available-size);
-  /* At small sizes use the room available, above that prefer whole pixel multiples. */
-  inline-size: max(min(var(--available-size), 500px), round(down, var(--available-size), 250px));
+  inline-size: var(--scene-size);
   aspect-ratio: 1;
   isolation: isolate;
 }
 
 .room-art,
 .room-outlines,
+.room-station,
 .room-hotspot {
   position: absolute;
   inset: 0;
@@ -57,17 +75,23 @@
   user-select: none;
 }
 
-.room-hotspot {
+.room-station {
   padding: 0;
   border: 0;
+  outline: 0;
   background: transparent;
+  pointer-events: none;
   cursor: pointer;
+}
+
+.room-hotspot {
+  pointer-events: auto;
 }
 
 .room-furniture-label {
   position: absolute;
   z-index: 1;
-  padding: 4px 10px;
+  padding: 3px clamp(6px, 1.5cqw, 8px);
   border-block: 2px solid #b89161;
   background: var(--paper);
   color: var(--ink);
@@ -81,11 +105,11 @@
     0 5px, 3px 5px, 3px 2px, 6px 2px
   );
   font-family: ui-monospace, monospace;
-  font-size: 13px;
+  font-size: clamp(11px, 2.5cqw, 13px);
   line-height: 1.25;
   font-weight: 650;
   white-space: nowrap;
-  pointer-events: none;
+  pointer-events: auto;
   transform: translate(-50%, -50%);
 }
 
@@ -94,11 +118,22 @@
   background: #ffd67f;
 }
 
+.room-furniture-label[data-highlighted='true'] {
+  border-color: #d19240;
+}
+
+.room-station:focus-visible .room-furniture-label {
+  background: #ffe6ad;
+  color: #17203b;
+}
+
 .room-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: min(820px, calc(100svh - clamp(20px, 4vw, 56px)));
+  height: 100%;
+  max-height: 820px;
+  min-height: 0;
   margin-inline-start: clamp(8px, 1.5vw, 24px);
   overflow: hidden;
   border-radius: 14px;
@@ -310,47 +345,26 @@
   color: white;
 }
 
-.room-account {
-  flex-shrink: 0;
-  max-height: 38%;
-  overflow: auto;
-  padding: 8px 15px;
-  border-top: 1px solid var(--mail-border);
-  font-size: 13px;
-}
-
-.room-account summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
-.room-account-content {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-top: 8px;
-  overflow-wrap: anywhere;
-}
-
-.room-account-content a { color: var(--ink); }
-.room-account-content p { margin: 2px 0; }
-.room-account-content .secondary { margin: 0; padding: 4px 8px; }
-
 @media (max-width: 760px), (max-height: 480px) and (max-width: 900px) {
   .isometric-mailroom,
   .isometric-mailroom[data-panel-open='true'] {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     gap: 10px;
   }
 
   .room-stage {
+    flex: 1 1 auto;
     width: 100%;
   }
 
+  .isometric-mailroom[data-panel-open='true'] {
+    height: auto;
+    min-height: 100svh;
+  }
+
   [data-panel-open='true'] .room-stage {
+    flex: none;
     height: min(48svh, 100vw);
   }
 
@@ -361,6 +375,31 @@
     min-height: 300px;
     margin: 0;
   }
+}
+
+body:has(.room-dialog[open]) {
+  overflow: hidden;
+}
+
+.room-dialog {
+  padding: 0;
+  color: var(--ink);
+}
+
+.room-dialog:not([open]) {
+  display: none;
+}
+
+.room-dialog::backdrop {
+  background: #07091dc4;
+}
+
+.room-settings {
+  width: min(calc(100% - 2 * var(--room-padding)), 560px);
+  height: min(70svh, 460px);
+  border: 2px solid #b38355;
+  border-radius: 6px;
+  background: var(--paper);
 }
 
 @media (prefers-reduced-motion: reduce) {

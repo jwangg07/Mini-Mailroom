@@ -1,23 +1,15 @@
-.isometric-mailroom[data-assistant-open='true'] {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: clamp(8px, 2vh, 18px);
-  height: 100svh;
-}
-
-.isometric-mailroom[data-assistant-open='true'] .room-stage {
-  height: 100%;
-}
-
 .room-assistant-frame {
   --dialogue-gold: #ac7744;
   --dialogue-edge: #d7aa70;
   --dialogue-light: #f8ebce;
+  position: fixed;
+  inset: auto 0 max(12px, 4svh);
   display: grid;
   grid-template-columns: minmax(100px, 17%) minmax(0, 1fr);
-  justify-self: center;
-  width: min(100%, 940px);
+  width: min(calc(100% - 2 * var(--room-padding)), 940px);
   height: clamp(280px, 47svh, 460px);
+  max-height: calc(100dvh - 48px);
+  margin: 0 auto;
   min-width: 0;
   min-height: 0;
   border: 2px solid var(--dialogue-gold);
@@ -146,6 +138,7 @@
 
 .room-assistant-frame .assistant-form {
   flex: none;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   padding: 8px 12px;
   background: #fcf0d8;
@@ -225,18 +218,9 @@
 }
 
 @media (max-width: 760px), (max-height: 480px) and (max-width: 900px) {
-  .isometric-mailroom[data-assistant-open='true'] {
-    height: auto;
-  }
-
-  .isometric-mailroom[data-assistant-open='true'] .room-stage {
-    height: min(44svh, 100vw);
-  }
-
   .room-assistant-frame {
-    flex: none;
     grid-template-columns: minmax(54px, 15%) minmax(0, 1fr);
-    width: min(100%, 640px);
+    width: min(calc(100% - 2 * var(--room-padding)), 640px);
     height: clamp(330px, 56svh, 440px);
   }
 

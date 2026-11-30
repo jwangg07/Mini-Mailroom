@@ -26,7 +26,7 @@ export const stations: Record<Station, StationLayout> = {
       [985, 445], [1016, 459], [1064, 472], [1079, 459], [1136, 486],
       [1136, 733], [1104, 721], [1073, 737], [1063, 835], [735, 688],
     ],
-    labelAnchor: [960, 840],
+    labelAnchor: [944, 776],
   },
   compose: {
     label: 'Compose',
@@ -35,7 +35,7 @@ export const stations: Record<Station, StationLayout> = {
       [425, 493], [396, 513], [431, 523], [427, 554], [460, 580],
       [428, 596], [428, 675], [344, 711], [303, 693],
     ],
-    labelAnchor: [408, 703],
+    labelAnchor: [303, 715],
   },
   organizer: {
     label: 'Organizer',
@@ -43,7 +43,7 @@ export const stations: Record<Station, StationLayout> = {
       [602, 318], [649, 296], [649, 321], [699, 344], [735, 327],
       [761, 332], [735, 347], [735, 675], [720, 679], [603, 632],
     ],
-    labelAnchor: [665, 682],
+    labelAnchor: [658, 625],
   },
   sent: {
     label: 'Sent',
@@ -62,10 +62,10 @@ export const stations: Record<Station, StationLayout> = {
       [1154, 750], [1151, 772], [1143, 782], [1140, 823], [1125, 841],
       [1107, 844], [1087, 838], [1078, 825], [1074, 778],
     ],
-    labelAnchor: [1150, 850],
+    labelAnchor: [1114, 925],
   },
   assistant: {
-    label: 'Talk to assistant',
+    label: 'Assistant',
     outline: [
       [477, 416], [486, 405], [502, 402], [512, 413], [511, 433],
       [505, 451], [530, 463], [537, 480], [537, 506], [527, 515],

@@ -1,0 +1,97 @@
+import { useEffect, useRef } from 'react'
+import type { useSession } from '../auth/useSession'
+import './roomToolbar.css'
+
+type RoomToolbarProps = {
+  session: ReturnType<typeof useSession>
+  canZoomIn: boolean
+  canZoomOut: boolean
+  onZoom: (direction: -1 | 1) => void
+  onSettings: () => void
+}
+
+export default function RoomToolbar({
+  session, canZoomIn, canZoomOut, onZoom, onSettings,
+}: RoomToolbarProps) {
+  const { user, loading, signingOut, error, notice, signOut } = session
+  const signInLink = useRef<HTMLAnchorElement>(null)
+
+  useEffect(() => {
+    if (!user && notice) signInLink.current?.focus({ preventScroll: true })
+  }, [user, notice])
+
+  return (
+    <header className="room-toolbar">
+      <div className="room-account-corner">
+        {user ? (
+          <>
+            <button
+              className="room-retro-button room-account-button"
+              type="button"
+              popoverTarget="room-account-actions"
+              title={user.email}
+            >
+              <span className="room-session-email">{user.email}</span>
+              <span aria-hidden="true" className="room-account-arrow">▾</span>
+            </button>
+            <div className="room-account-actions" id="room-account-actions" popover="auto">
+              {user.name && user.name !== user.email && <strong>{user.name}</strong>}
+              <span>{user.email}</span>
+              <p>Signing out disconnects Gmail and ends your other Mini Mailroom sessions.</p>
+              <button
+                type="button"
+                className="room-retro-button"
+                onClick={() => void signOut()}
+                disabled={signingOut}
+              >
+                {signingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+              <a href="/auth/google/login?reconnect=true">Reconnect Gmail</a>
+              {error && <p className="error" role="alert">{error}</p>}
+            </div>
+          </>
+        ) : loading ? (
+          <span className="room-session-loading" role="status">Checking session…</span>
+        ) : (
+          <a className="room-retro-button" href="/auth/google/login" ref={signInLink}>Sign in with Google</a>
+        )}
+        {(error || notice) && (
+          <p className="room-session-feedback" role={error ? 'alert' : 'status'}>{error ?? notice}</p>
+        )}
+      </div>
+      <div className="room-corner-controls" role="group" aria-label="Room controls">
+        <button
+          type="button"
+          className="room-retro-button"
+          aria-label="Zoom out"
+          title="Zoom out"
+          disabled={!canZoomOut}
+          onClick={() => onZoom(-1)}
+        >
+          <span className="room-control-icon room-minus" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="room-retro-button"
+          aria-label="Zoom in"
+          title="Zoom in"
+          disabled={!canZoomIn}
+          onClick={() => onZoom(1)}
+        >
+          <span className="room-control-icon room-plus" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="room-retro-button"
+          aria-label="Settings"
+          aria-haspopup="dialog"
+          aria-controls="room-settings"
+          title="Settings"
+          onClick={onSettings}
+        >
+          <span className="room-control-icon room-gear" aria-hidden="true" />
+        </button>
+      </div>
+    </header>
+  )
+}

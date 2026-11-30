@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { MailDraft } from '../mail/types'
 import { useMessageReader } from '../mail/useMessageReader'
+import RoomDialog from './RoomDialog'
 import { roomLayout } from './roomLayout'
 import './roomAssistant.css'
 
@@ -27,11 +28,12 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
   }, [open, userId])
 
   return (
-    <section
+    <RoomDialog
       id="room-assistant-dialogue"
       className="room-assistant-frame"
-      aria-label="Assistant dialogue"
-      hidden={!open}
+      label="Assistant dialogue"
+      open={open}
+      onClose={onClose}
     >
       <div className="room-assistant-portrait" aria-hidden="true">
         <div className="room-portrait-window">
@@ -54,7 +56,7 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
           </div>
         </div>
       )}
-    </section>
+    </RoomDialog>
   )
 }
 
