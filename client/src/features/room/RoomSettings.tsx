@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import RoomArtwork from './RoomArtwork'
 import RoomDialog from './RoomDialog'
 import { defaultAppearance, floorFinishes, roomColors, trimFinishes, wallFinishes, windowViews } from './roomAppearance'
 import type { RoomAppearance, RoomColor } from './roomAppearance'
+import { furnitureChoices } from './roomFurniture'
+import type { FurnitureId } from './roomFurniture'
 import './roomSettings.css'
 
 function ColorSwatches({
@@ -69,8 +72,17 @@ type RoomSettingsProps = {
 }
 
 export default function RoomSettings({ appearance, open, onChange, onClose }: RoomSettingsProps) {
+  const [piece, setPiece] = useState<FurnitureId>('mail-shelf')
+
   function update<Field extends keyof RoomAppearance>(field: Field, value: RoomAppearance[Field]) {
     onChange({ ...appearance, [field]: value })
+  }
+
+  function updateFurnitureColor(color: RoomColor) {
+    const colors = { ...appearance.furnitureColors }
+    if (color === 'original') delete colors[piece]
+    else colors[piece] = color
+    update('furnitureColors', colors)
   }
 
   return (
@@ -94,6 +106,11 @@ export default function RoomSettings({ appearance, open, onChange, onClose }: Ro
               <legend>Floor</legend>
               <ColorSwatches label="Floor color" value={appearance.floorColor} onChange={(value) => update('floorColor', value)} />
               <FinishSelect label="Floor finish" options={floorFinishes} value={appearance.floorFinish} onChange={(value) => update('floorFinish', value)} />
+            </fieldset>
+            <fieldset className="room-settings-group">
+              <legend>Furniture</legend>
+              <FinishSelect label="Piece" options={furnitureChoices} value={piece} onChange={setPiece} />
+              <ColorSwatches label="Furniture color" value={appearance.furnitureColors[piece] ?? 'original'} onChange={updateFurnitureColor} />
             </fieldset>
             <fieldset className="room-settings-group">
               <legend>Trim and window</legend>

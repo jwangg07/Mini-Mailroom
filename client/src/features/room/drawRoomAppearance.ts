@@ -1,3 +1,4 @@
+import { loadFurnitureAsset, loadFurnitureLayers, paintFurniture } from './drawFurniture'
 import { roomColors } from './roomAppearance'
 import type { RoomAppearance } from './roomAppearance'
 import { roomLayout } from './roomLayout'
@@ -17,8 +18,8 @@ const assets = import.meta.glob<string>('./assets/appearance/*.png', {
 const artwork = new Map<string, Promise<Pixels>>()
 const size = roomLayout.pixelSize
 const neutral = 160
-// The map is registered to the current WebP's pixels. Red identifies the exposed
-// material, green stores its shading, and blue stores the lamp or window light.
+// Red identifies the room material, green stores its shading, and blue stores
+// the lamp or window light. Furniture contact shadows use a separate mask.
 const surfaces = {
   wall: 32,
   floor: 64,
@@ -65,8 +66,10 @@ function loadFinish(finish: string, prefix = '') {
 }
 
 export async function renderRoomAppearance(appearance: RoomAppearance) {
-  const [original, map, wallTexture, floorTexture, trimTexture, frameTexture, sky] = await Promise.all([
-    loadPixels(roomLayout.image),
+  const [base, shadows, furniture, map, wallTexture, floorTexture, trimTexture, frameTexture, sky] = await Promise.all([
+    loadFurnitureAsset(loadPixels, 'room-base'),
+    loadFurnitureAsset(loadPixels, 'floor-shadows'),
+    loadFurnitureLayers(loadPixels, appearance.furnitureColors),
     loadLayer('surface-map'),
     loadFinish(appearance.wallFinish),
     loadFinish(appearance.floorFinish),
@@ -105,7 +108,7 @@ export async function renderRoomAppearance(appearance: RoomAppearance) {
     },
   }
 
-  const pixels = new Uint8ClampedArray(original)
+  const pixels = new Uint8ClampedArray(base)
   for (let index = 0; index < pixels.length; index += 4) {
     const surface = map[index]
     if (surface === surfaces.windowPanes && sky) {
@@ -114,11 +117,17 @@ export async function renderRoomAppearance(appearance: RoomAppearance) {
     }
     const material = materials[surface]
     if (!material) continue
+    const transmission = surface === surfaces.floor ? 1 - shadows[index + 3] / 255 : 1
     const light = map[index + 2] / 255
     const windowSpill = surface === surfaces.floor && light > 0
-    if (material.original && !(windowSpill && sky)) continue
+    if (material.original && !(windowSpill && sky)) {
+      for (let channel = 0; channel < 3; channel += 1) {
+        pixels[index + channel] *= transmission
+      }
+      continue
+    }
 
-    const luminance = original[index] * 0.45 + original[index + 1] * 0.4 + original[index + 2] * 0.15
+    const luminance = base[index] * 0.45 + base[index + 1] * 0.4 + base[index + 2] * 0.15
     const shading = map[index + 1] / neutral
     const brightness = material.texture
       ? material.texture[index] / neutral * (shading || 1)
@@ -130,8 +139,9 @@ export async function renderRoomAppearance(appearance: RoomAppearance) {
 
     for (let channel = 0; channel < 3; channel += 1) {
       const painted = Math.min(255, material.color[channel] * brightness)
-      pixels[index + channel] = painted * (1 - opacity) + illumination[channel] * opacity
+      pixels[index + channel] = (painted * (1 - opacity) + illumination[channel] * opacity) * transmission
     }
   }
+  paintFurniture(pixels, furniture)
   return new ImageData(pixels, size, size)
 }
