@@ -7,7 +7,7 @@ type MessageDetailProps = {
   labelsError: string
   updating: boolean
   onClose: () => void
-  onTrash: () => void
+  onTrash?: () => void
   onLabelChange: (id: string, applied: boolean) => void
   folderName?: string
   onArchive?: () => void
@@ -36,9 +36,11 @@ export default function MessageDetail({
         {onArchive && (
           <button className="secondary" disabled={updating} onClick={onArchive}>Archive</button>
         )}
-        <button className="secondary" disabled={updating} onClick={onTrash}>
-          Move to Trash
-        </button>
+        {onTrash && (
+          <button className="secondary" disabled={updating} onClick={onTrash}>
+            Move to Trash
+          </button>
+        )}
       </div>
       <h2>{message.subject || '(No subject)'}</h2>
       <p className="message-sender">{message.from}</p>

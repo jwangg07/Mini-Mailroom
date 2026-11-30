@@ -14,6 +14,7 @@ type InboxProps = {
   compact?: boolean
   unreadOnly?: boolean
   showRecipients?: boolean
+  emptyMessage?: string
 }
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
@@ -40,6 +41,7 @@ export default function Inbox({
   compact = false,
   unreadOnly = false,
   showRecipients = false,
+  emptyMessage,
 }: InboxProps) {
   return (
     <>
@@ -62,7 +64,9 @@ export default function Inbox({
         <p className="inbox-status" role="status">Loading messages…</p>
       )}
       {!loading && !error && page.messages.length === 0 && (
-        <p className="inbox-status">{unreadOnly ? 'No unread messages.' : title === 'Inbox' ? 'Your inbox is empty.' : `No ${title.toLowerCase()} messages.`}</p>
+        <p className="inbox-status">
+          {unreadOnly ? 'No unread messages.' : emptyMessage ?? (title === 'Inbox' ? 'Your inbox is empty.' : `No ${title.toLowerCase()} messages.`)}
+        </p>
       )}
       {page.messages.length > 0 && (
         <ul className="message-list">

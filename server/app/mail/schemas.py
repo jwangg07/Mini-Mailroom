@@ -6,6 +6,10 @@ from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_valida
 
 from app.mail.formatting import MAX_INLINE_IMAGES
 
+MailLabelId = Annotated[
+    str, StringConstraints(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_-]+$")
+]
+
 
 class InlineImageRequest(BaseModel):
     attachment_ids: list[
@@ -19,7 +23,7 @@ class InlineImageRequest(BaseModel):
 
 
 class MailLabelChange(BaseModel):
-    label_id: str = Field(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_-]+$")
+    label_id: MailLabelId
     applied: bool
 
 

@@ -546,6 +546,8 @@ def test_mail_routes_authenticate_scope_user_and_protect_send(monkeypatch):
     [
         ("folder=sent", {"labelIds": "SENT"}),
         ("folder=archive", {"q": "-in:inbox -in:sent -in:drafts -in:chats"}),
+        ("folder=trash", {"labelIds": "TRASH", "includeSpamTrash": "true"}),
+        ("folder=label&label_id=Label_42", {"labelIds": "Label_42"}),
         ("unread=true", {"labelIds": "INBOX", "q": "is:unread"}),
     ],
 )
@@ -563,6 +565,24 @@ def test_mail_folder_filters_use_the_authenticated_page(monkeypatch, query, filt
         response = client.get(f"/api/mail/messages?{query}&page_token=older")
         assert response.json() == {"messages": [], "nextPageToken": "next"}
         page.assert_called_once_with("alice", {"pageToken": "older", **filters}, 20)
+
+
+def test_mail_label_list_requires_a_valid_label_id(setup):
+    store, _, _, _ = setup
+    store.save_session(
+        "session",
+        Session({"id": "alice", "email": "alice@example.com"}, int(time.time()) + 600),
+    )
+    with TestClient(create_app(Settings(_env_file=None), store=store)) as client:
+        client.cookies.set(SESSION_COOKIE, "session")
+        assert client.get("/api/mail/messages?folder=label").status_code == 422
+        assert client.get("/api/mail/messages?label_id=Label_42").status_code == 422
+        assert (
+            client.get(
+                "/api/mail/messages?folder=label&label_id=invalid%20id"
+            ).status_code
+            == 422
+        )
 
 
 def test_credentials_are_not_shared_between_users(setup):

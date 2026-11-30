@@ -4,11 +4,11 @@ import type { Station } from './roomLayout'
 
 type RoomSceneProps = {
   active: Station | null
-  onOpen: (station: Station) => void
+  onToggle: (station: Station) => void
   registerButton: (station: Station, button: HTMLButtonElement | null) => void
 }
 
-export default function RoomScene({ active, onOpen, registerButton }: RoomSceneProps) {
+export default function RoomScene({ active, onToggle, registerButton }: RoomSceneProps) {
   const [hover, setHover] = useState<Station | null>(null)
   const [focused, setFocused] = useState<Station | null>(null)
   const outline = useRef<HTMLCanvasElement>(null)
@@ -45,7 +45,7 @@ export default function RoomScene({ active, onOpen, registerButton }: RoomSceneP
             className="room-hotspot"
             style={{ clipPath: scenePolygon(stations[station].outline) }}
             aria-label={stations[station].label}
-            aria-controls="room-mail-panel"
+            aria-controls={station === 'assistant' ? 'room-assistant-dialogue' : 'room-mail-panel'}
             aria-expanded={active === station}
             onPointerEnter={(event) => {
               if (event.pointerType !== 'touch') setHover(station)
@@ -55,7 +55,7 @@ export default function RoomScene({ active, onOpen, registerButton }: RoomSceneP
               if (event.currentTarget.matches(':focus-visible')) setFocused(station)
             }}
             onBlur={() => setFocused(null)}
-            onClick={() => onOpen(station)}
+            onClick={() => onToggle(station)}
           />
         ))}
         {highlighted && (
@@ -68,7 +68,7 @@ export default function RoomScene({ active, onOpen, registerButton }: RoomSceneP
             }}
             aria-hidden="true"
           >
-            {stations[highlighted].label}
+            {highlighted === 'assistant' && active === 'assistant' ? 'Assistant' : stations[highlighted].label}
           </div>
         )}
       </div>

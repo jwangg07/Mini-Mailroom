@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeLabel, getLabels, getMessage, trashMessage } from './api'
-import type { MailLabel, MailMessage } from './types'
+import type { MailLabel, MailMessage, MessageLabelUpdate } from './types'
 
-export function useMessageReader(
-  onRemove: (id: string) => void,
-  onClose?: () => void,
-) {
+type ReaderOptions = {
+  onRemove?: (id: string) => void
+  onClose?: () => void
+  loadLabels?: boolean
+}
+
+export function useMessageReader({ onRemove, onClose, loadLabels = true }: ReaderOptions = {}) {
   const [selected, setSelected] = useState<MailMessage | null>(null)
   const [labels, setLabels] = useState<MailLabel[] | null>(null)
   const [labelsError, setLabelsError] = useState('')
@@ -17,7 +20,7 @@ export function useMessageReader(
 
   useEffect(() => () => activeMessage.current?.abort(), [])
 
-  const needsLabels = selected !== null && labels === null
+  const needsLabels = loadLabels && selected !== null && labels === null
   useEffect(() => {
     if (!needsLabels) return
     const controller = new AbortController()
@@ -83,11 +86,11 @@ export function useMessageReader(
       if (action === 'trash') {
         await trashMessage(selected.id)
         closeMessage()
-        onRemove(selected.id)
+        onRemove?.(selected.id)
       } else if (action === 'archive') {
         await changeLabel(selected.id, 'INBOX', false)
         closeMessage()
-        onRemove(selected.id)
+        onRemove?.(selected.id)
       } else {
         const { labelIds } = await changeLabel(
           selected.id,
@@ -108,8 +111,17 @@ export function useMessageReader(
     }
   }
 
+  function applyLabelUpdates(updates: MessageLabelUpdate[]) {
+    if (updatePending.current) return
+    setSelected((current) => {
+      if (!current) return current
+      const update = updates.find(({ message_id }) => message_id === current.id)
+      return update ? { ...current, labelIds: update.label_ids } : current
+    })
+  }
+
   return {
-    selected, setSelected, labels, labelsError, openingId, updating, error,
-    openMessage, closeMessage, updateMessage, updatePending,
+    selected, labels, labelsError, openingId, updating, error,
+    openMessage, closeMessage, updateMessage, applyLabelUpdates,
   }
 }

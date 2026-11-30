@@ -115,7 +115,10 @@ def mailbox_email(index):
     }
 
 
-def test_assistant_summarizes_recent_mail_with_minimal_context(setup, monkeypatch):
+@pytest.mark.parametrize("include_activity", [False, True])
+def test_assistant_summarizes_recent_mail_with_minimal_context(
+    setup, monkeypatch, include_activity
+):
     store, gmail = setup
     clock = SimpleNamespace(time=lambda: int(time.time()) // 60 * 60)
     monkeypatch.setattr("app.auth.rate_limit.time", clock)
@@ -166,6 +169,7 @@ def test_assistant_summarizes_recent_mail_with_minimal_context(setup, monkeypatc
         response = ask(
             client,
             "Summarize my last five emails and pull out deadlines.",
+            include_activity=include_activity,
             history=[
                 {"prompt": f"Earlier request {index}", "answer": "y" * 2_000}
                 for index in range(4)
@@ -178,7 +182,10 @@ def test_assistant_summarizes_recent_mail_with_minimal_context(setup, monkeypatc
         )
         assert post(client).status_code == 429
 
-    assert response.json() == {"answer": "Your project deadline is Tuesday at noon."}
+    expected = {"answer": "Your project deadline is Tuesday at noon."}
+    if include_activity:
+        expected["activity"] = [{"tool": "read_recent_messages", "status": "returned"}]
+    assert response.json() == expected
     assert response.headers["Cache-Control"] == "no-store"
     secret.get_secret_value.assert_called_once_with(SecretId="secret")
     gmail.recent_messages.assert_called_once_with("alice", 5, "")
@@ -198,6 +205,27 @@ def test_assistant_summarizes_recent_mail_with_minimal_context(setup, monkeypatc
     assert all(request["max_completion_tokens"] == 1_024 for request in requests)
     assert all(request["reasoning_effort"] == "low" for request in requests)
     assert all(request["model"] == "openai/gpt-oss-120b" for request in requests)
+
+
+def test_assistant_activity_marks_failed_tool_without_exposing_details(
+    setup, monkeypatch
+):
+    store, gmail = setup
+    gmail.recent_messages.side_effect = HTTPException(503, "Test tool failure")
+    mock_groq(
+        monkeypatch,
+        completion(
+            tool_calls=[tool_call("read_recent_messages", '{"limit":5}')],
+            finish_reason="tool_calls",
+        ),
+        completion("Inbox lookup failed."),
+    )
+    with signed_in_client(store, groq_api_key=SecretStr("fake-groq-key")) as client:
+        response = ask(client, "Summarize my inbox.", include_activity=True)
+    assert response.json() == {
+        "answer": "Inbox lookup failed.",
+        "activity": [{"tool": "read_recent_messages", "status": "error"}],
+    }
 
 
 @pytest.mark.parametrize("finish_after_updates", [False, True])
