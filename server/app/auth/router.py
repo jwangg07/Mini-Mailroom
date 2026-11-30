@@ -40,10 +40,13 @@ def create_auth_router(
             path="/",
         )
 
-    def finish(error: str | None = None) -> RedirectResponse:
+    def finish(
+        error: str | None = None, *, return_to_dev: bool = False
+    ) -> RedirectResponse:
         suffix = "?" + urlencode({"auth_error": error}) if error else ""
+        path = "/dev" if return_to_dev else "/"
         response = RedirectResponse(
-            settings.frontend_url.rstrip("/") + "/" + suffix, 303
+            settings.frontend_url.rstrip("/") + path + suffix, 303
         )
         response.delete_cookie(
             state_name, path="/", secure=settings.cookie_secure, httponly=True
@@ -51,19 +54,20 @@ def create_auth_router(
         return response
 
     @router.get("/auth/google/login")
-    def login(request: Request, reconnect: bool = False):
+    def login(request: Request, reconnect: bool = False, return_to_dev: bool = False):
         if not settings.google_client_id or not (
             settings.google_client_secret_arn
             or settings.google_client_secret.get_secret_value()
         ):
-            return finish("not_configured")
+            return finish("not_configured", return_to_dev=return_to_dev)
         limit_requests(
             store, "login", request_source(request), settings.login_requests_per_minute
         )
         state, verifier, nonce = (secrets.token_urlsafe(32) for _ in range(3))
         url = oauth.authorization_url(state, verifier, nonce, reconnect)
         store.save_oauth(
-            state, PendingLogin(verifier, nonce, int(time.time()) + LOGIN_TTL)
+            state,
+            PendingLogin(verifier, nonce, int(time.time()) + LOGIN_TTL, return_to_dev),
         )
         response = RedirectResponse(url, 303)
         set_cookie(response, state_name, state, LOGIN_TTL)
@@ -83,20 +87,23 @@ def create_auth_router(
         if attempt is None:
             return finish("invalid_state")
         if error:
-            return finish("access_denied" if error == "access_denied" else "failed")
+            return finish(
+                "access_denied" if error == "access_denied" else "failed",
+                return_to_dev=attempt.return_to_dev,
+            )
         if not code:
-            return finish("failed")
+            return finish("failed", return_to_dev=attempt.return_to_dev)
         try:
             user, credentials = oauth.exchange(code, attempt)
             mail_credentials().capture(user["id"], credentials)
         except GoogleSignInError:
-            return finish("failed")
+            return finish("failed", return_to_dev=attempt.return_to_dev)
         session_id = secrets.token_urlsafe(32)
         store.save_session(session_id, Session(user, int(time.time()) + SESSION_TTL))
         old_session_id = request.cookies.get(session_name)
         if old_session_id:
             store.delete_session(old_session_id)
-        response = finish()
+        response = finish(return_to_dev=attempt.return_to_dev)
         set_cookie(response, session_name, session_id, SESSION_TTL)
         return response
 

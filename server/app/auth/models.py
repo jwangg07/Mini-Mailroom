@@ -15,6 +15,7 @@ class PendingLogin:
     verifier: str
     nonce: str
     expires_at: int
+    return_to_dev: bool = False
 
 
 @dataclass(frozen=True)

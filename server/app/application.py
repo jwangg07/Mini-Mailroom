@@ -4,6 +4,7 @@ import os
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.assistant.router import create_assistant_router
@@ -143,6 +144,12 @@ def create_app(
     # Register last so API routes take priority over the frontend at "/".
     # An unbuilt frontend should not prevent running the backend in dev mode.
     if (FRONTEND_DIST / "index.html").is_file():
+
+        @app.get("/dev", include_in_schema=False)
+        @app.get("/dev/", include_in_schema=False)
+        def dev_frontend():
+            return FileResponse(FRONTEND_DIST / "index.html")
+
         app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
 
     return app

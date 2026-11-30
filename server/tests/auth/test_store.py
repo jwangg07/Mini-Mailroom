@@ -40,7 +40,7 @@ def test_creation_is_lazy(monkeypatch):
 
 
 def test_writes_use_distinct_keys_integer_ttl_and_no_overwrite(store, table):
-    store.save_oauth("state", PendingLogin("verifier", "nonce", 601.5))
+    store.save_oauth("state", PendingLogin("verifier", "nonce", 601.5, True))
     store.save_session("session", Session({"id": "user"}, 28801.5))
     oauth, session = [call.kwargs for call in table.put_item.call_args_list]
     assert oauth["Item"] == {
@@ -48,6 +48,7 @@ def test_writes_use_distinct_keys_integer_ttl_and_no_overwrite(store, table):
         "verifier": "verifier",
         "nonce": "nonce",
         "expires_at": 601,
+        "return_to_dev": True,
     }
     assert session["Item"] == {
         "pk": session_key("session"),

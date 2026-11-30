@@ -1,125 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeLabel, getLabels, getMessage, trashMessage } from './api'
 import AssistantChat from './AssistantChat'
 import ComposeForm from './ComposeForm'
 import type { ComposeFormHandle } from './ComposeForm'
 import Inbox from './Inbox'
 import MessageDetail from './MessageDetail'
-import type { MailLabel, MailMessage } from './types'
 import { useInbox } from './useInbox'
+import { useMessageReader } from './useMessageReader'
 import './mail.css'
 
 export default function Mailbox() {
   const inbox = useInbox()
-  const [selected, setSelected] = useState<MailMessage | null>(null)
-  const [labels, setLabels] = useState<MailLabel[] | null>(null)
-  const [labelsError, setLabelsError] = useState('')
-  const [openingId, setOpeningId] = useState<string | null>(null)
   const [composing, setComposing] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
-  const [updating, setUpdating] = useState(false)
-  const [error, setError] = useState('')
-  const activeMessage = useRef<AbortController | null>(null)
-  const updatePending = useRef(false)
   const inboxButton = useRef<HTMLButtonElement>(null)
   const composeButton = useRef<HTMLButtonElement>(null)
   const composeForm = useRef<ComposeFormHandle>(null)
   const assistantButton = useRef<HTMLButtonElement>(null)
   const readingPane = useRef<HTMLElement>(null)
-
-  useEffect(() => () => activeMessage.current?.abort(), [])
+  const {
+    selected, setSelected, labels, labelsError, openingId, updating, error,
+    openMessage, closeMessage, updateMessage, updatePending,
+  } = useMessageReader(inbox.removeMessage, () => {
+    requestAnimationFrame(() => inboxButton.current?.focus())
+  })
 
   const selectedId = selected?.id
   useEffect(() => {
     if (selectedId) readingPane.current?.focus({ preventScroll: true })
   }, [selectedId])
-
-  const needsLabels = selected !== null && labels === null
-  useEffect(() => {
-    if (!needsLabels) return
-    const controller = new AbortController()
-    void getLabels(controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) {
-          setLabels(result)
-          setLabelsError('')
-        }
-      },
-      (reason) => {
-        if (!controller.signal.aborted) {
-          setLabelsError(
-            reason instanceof Error ? reason.message : 'Could not load labels.',
-          )
-        }
-      },
-    )
-    return () => controller.abort()
-  }, [needsLabels])
-
-  async function openMessage(id: string, reportError: (message: string) => void = setError) {
-    if (updatePending.current) return
-    activeMessage.current?.abort()
-    const controller = new AbortController()
-    activeMessage.current = controller
-    setOpeningId(id)
-    setSelected(null)
-    setError('')
-    try {
-      const message = await getMessage(id, controller.signal)
-      if (!controller.signal.aborted) setSelected(message)
-    } catch (reason) {
-      if (!controller.signal.aborted)
-        reportError(
-          reason instanceof Error ? reason.message : 'Could not open message.',
-        )
-    } finally {
-      if (!controller.signal.aborted) setOpeningId(null)
-    }
-  }
-
-  function closeMessage() {
-    activeMessage.current?.abort()
-    setSelected(null)
-    setOpeningId(null)
-    setError('')
-    requestAnimationFrame(() => inboxButton.current?.focus())
-  }
-
-  async function updateMessage(
-    action: 'trash' | { id: string; applied: boolean },
-    reportError: (message: string) => void = setError,
-  ) {
-    if (!selected || updatePending.current) {
-      reportError('Finish the current mailbox update and try again.')
-      return false
-    }
-    updatePending.current = true
-    setUpdating(true)
-    setError('')
-    try {
-      if (action === 'trash') {
-        await trashMessage(selected.id)
-        closeMessage()
-        inbox.removeMessage(selected.id)
-      } else {
-        const { labelIds } = await changeLabel(
-          selected.id,
-          action.id,
-          action.applied,
-        )
-        setSelected((current) => current?.id === selected.id ? { ...current, labelIds } : current)
-      }
-      return true
-    } catch (reason) {
-      reportError(
-        reason instanceof Error ? reason.message : 'Could not update message.',
-      )
-      return false
-    } finally {
-      updatePending.current = false
-      setUpdating(false)
-    }
-  }
 
   return (
     <section
@@ -154,7 +62,7 @@ export default function Mailbox() {
         >
           <span aria-hidden="true">✦</span> Assistant
         </button>
-        <a href="/auth/google/login?reconnect=true">Reconnect Gmail</a>
+        <a href="/auth/google/login?reconnect=true&return_to_dev=true">Reconnect Gmail</a>
       </nav>
       <section className="inbox-pane" aria-label="Inbox messages">
         <Inbox

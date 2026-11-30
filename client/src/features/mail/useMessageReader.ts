@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState } from 'react'
+import { changeLabel, getLabels, getMessage, trashMessage } from './api'
+import type { MailLabel, MailMessage } from './types'
+
+export function useMessageReader(
+  onRemove: (id: string) => void,
+  onClose?: () => void,
+) {
+  const [selected, setSelected] = useState<MailMessage | null>(null)
+  const [labels, setLabels] = useState<MailLabel[] | null>(null)
+  const [labelsError, setLabelsError] = useState('')
+  const [openingId, setOpeningId] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
+  const [error, setError] = useState('')
+  const activeMessage = useRef<AbortController | null>(null)
+  const updatePending = useRef(false)
+
+  useEffect(() => () => activeMessage.current?.abort(), [])
+
+  const needsLabels = selected !== null && labels === null
+  useEffect(() => {
+    if (!needsLabels) return
+    const controller = new AbortController()
+    void getLabels(controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) {
+          setLabels(result)
+          setLabelsError('')
+        }
+      },
+      (reason) => {
+        if (!controller.signal.aborted) {
+          setLabelsError(
+            reason instanceof Error ? reason.message : 'Could not load labels.',
+          )
+        }
+      },
+    )
+    return () => controller.abort()
+  }, [needsLabels])
+
+  async function openMessage(id: string, reportError: (message: string) => void = setError) {
+    if (updatePending.current) return
+    activeMessage.current?.abort()
+    const controller = new AbortController()
+    activeMessage.current = controller
+    setOpeningId(id)
+    setSelected(null)
+    setError('')
+    try {
+      const message = await getMessage(id, controller.signal)
+      if (!controller.signal.aborted) setSelected(message)
+    } catch (reason) {
+      if (!controller.signal.aborted)
+        reportError(
+          reason instanceof Error ? reason.message : 'Could not open message.',
+        )
+    } finally {
+      if (!controller.signal.aborted) setOpeningId(null)
+    }
+  }
+
+  function closeMessage() {
+    activeMessage.current?.abort()
+    setSelected(null)
+    setOpeningId(null)
+    setError('')
+    onClose?.()
+  }
+
+  async function updateMessage(
+    action: 'trash' | 'archive' | { id: string; applied: boolean },
+    reportError: (message: string) => void = setError,
+  ) {
+    if (!selected || updatePending.current) {
+      reportError('Finish the current mailbox update and try again.')
+      return false
+    }
+    updatePending.current = true
+    setUpdating(true)
+    setError('')
+    try {
+      if (action === 'trash') {
+        await trashMessage(selected.id)
+        closeMessage()
+        onRemove(selected.id)
+      } else if (action === 'archive') {
+        await changeLabel(selected.id, 'INBOX', false)
+        closeMessage()
+        onRemove(selected.id)
+      } else {
+        const { labelIds } = await changeLabel(
+          selected.id,
+          action.id,
+          action.applied,
+        )
+        setSelected((current) => current?.id === selected.id ? { ...current, labelIds } : current)
+      }
+      return true
+    } catch (reason) {
+      reportError(
+        reason instanceof Error ? reason.message : 'Could not update message.',
+      )
+      return false
+    } finally {
+      updatePending.current = false
+      setUpdating(false)
+    }
+  }
+
+  return {
+    selected, setSelected, labels, labelsError, openingId, updating, error,
+    openMessage, closeMessage, updateMessage, updatePending,
+  }
+}

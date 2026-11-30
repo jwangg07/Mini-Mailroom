@@ -85,6 +85,7 @@ class DynamoDBAuthStore:
                 "verifier": attempt.verifier,
                 "nonce": attempt.nonce,
                 "expires_at": int(attempt.expires_at),
+                "return_to_dev": attempt.return_to_dev,
             },
             ConditionExpression="attribute_not_exists(pk)",
         )
@@ -99,7 +100,12 @@ class DynamoDBAuthStore:
         ).get("Attributes")
         if not item or item["expires_at"] <= int(now):
             return None
-        return PendingLogin(item["verifier"], item["nonce"], int(item["expires_at"]))
+        return PendingLogin(
+            item["verifier"],
+            item["nonce"],
+            int(item["expires_at"]),
+            item.get("return_to_dev", False),
+        )
 
     def save_session(self, session_id: str, session: Session) -> None:
         self._call(

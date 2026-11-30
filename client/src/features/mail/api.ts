@@ -4,6 +4,7 @@ import type {
   AssistantReply,
   InboxPage,
   MailDraft,
+  MailFolder,
   MailLabel,
   MailMessage,
 } from './types'
@@ -13,8 +14,12 @@ const mailRequestFailed = 'Mail request failed. Please try again.'
 export function getInbox(
   pageToken: string,
   signal: AbortSignal,
+  folder: MailFolder = 'inbox',
+  unread = false,
 ): Promise<InboxPage> {
   const query = new URLSearchParams({ page_token: pageToken })
+  if (folder !== 'inbox') query.set('folder', folder)
+  if (unread) query.set('unread', 'true')
   return requestJson(
     `/api/mail/messages?${query}`,
     { signal },

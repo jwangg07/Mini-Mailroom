@@ -1,6 +1,9 @@
+export type MailFolder = 'inbox' | 'sent' | 'archive'
+
 export type MailSummary = {
   id: string
   from: string
+  to?: string
   subject: string
   date: string
   snippet: string

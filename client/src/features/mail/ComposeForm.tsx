@@ -7,7 +7,7 @@ export type ComposeFormHandle = { loadDraft: (draft: MailDraft) => boolean }
 
 export default function ComposeForm({ open, onClose, ref }: {
   open: boolean
-  onClose: () => void
+  onClose?: () => void
   ref?: Ref<ComposeFormHandle>
 }) {
   const [draft, setDraft] = useState<MailDraft>({
@@ -64,10 +64,10 @@ export default function ComposeForm({ open, onClose, ref }: {
 
   return (
     <form id="mail-compose" className="compose" hidden={!open} onSubmit={(event) => void sendDraft(event)}>
-      <div className="compose-heading">
+      {onClose && <div className="compose-heading">
         <h2>New message</h2>
         <button className="secondary" type="button" onClick={onClose}>Close</button>
-      </div>
+      </div>}
       <fieldset disabled={sending}>
         <label htmlFor="recipient">To</label>
         <input

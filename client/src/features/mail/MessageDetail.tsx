@@ -9,6 +9,8 @@ type MessageDetailProps = {
   onClose: () => void
   onTrash: () => void
   onLabelChange: (id: string, applied: boolean) => void
+  folderName?: string
+  onArchive?: () => void
 }
 
 export default function MessageDetail({
@@ -19,6 +21,8 @@ export default function MessageDetail({
   onClose,
   onTrash,
   onLabelChange,
+  folderName = 'inbox',
+  onArchive,
 }: MessageDetailProps) {
   const appliedLabels = labels
     ?.filter((label) => message.labelIds.includes(label.id))
@@ -27,8 +31,11 @@ export default function MessageDetail({
     <article className="message-detail" aria-label="Open message">
       <div className="mail-toolbar">
         <button className="secondary" disabled={updating} onClick={onClose}>
-          Back to inbox
+          Back to {folderName.toLowerCase()}
         </button>
+        {onArchive && (
+          <button className="secondary" disabled={updating} onClick={onArchive}>Archive</button>
+        )}
         <button className="secondary" disabled={updating} onClick={onTrash}>
           Move to Trash
         </button>
