@@ -3,11 +3,12 @@ import type { useSession } from '../auth/useSession'
 import ComposeForm from '../mail/ComposeForm'
 import type { ComposeFormHandle } from '../mail/ComposeForm'
 import RoomAssistant from './RoomAssistant'
-import RoomDialog from './RoomDialog'
 import RoomFolder from './RoomFolder'
 import RoomOrganizer from './RoomOrganizer'
 import RoomScene from './RoomScene'
+import RoomSettings from './RoomSettings'
 import RoomToolbar from './RoomToolbar'
+import { readRoomAppearance, saveRoomAppearance } from './roomAppearance'
 import { stations } from './roomLayout'
 import type { Station } from './roomLayout'
 import '../mail/mail.css'
@@ -22,6 +23,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
   const [assistantStarted, setAssistantStarted] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [appearance, setAppearance] = useState(readRoomAppearance)
   const [zoomStep, setZoomStep] = useState(1)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const composeForm = useRef<ComposeFormHandle>(null)
@@ -38,6 +40,8 @@ export default function IsometricMailroom({ session }: { session: Session }) {
       titleRef.current?.focus({ preventScroll: true })
     }
   }, [active, userId])
+
+  useEffect(() => saveRoomAppearance(appearance), [appearance])
 
   function closePanel() {
     const previous = active
@@ -89,6 +93,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
       />
       <RoomScene
         active={assistantOpen ? 'assistant' : active}
+        appearance={appearance}
         zoom={zoomLevels[zoomStep]}
         onToggle={toggleStation}
         registerButton={(station, button) => {
@@ -132,18 +137,12 @@ export default function IsometricMailroom({ session }: { session: Session }) {
           return true
         }}
       />
-      <RoomDialog
-        id="room-settings"
-        className="room-settings"
-        label="Settings"
+      <RoomSettings
+        appearance={appearance}
         open={settingsOpen}
+        onChange={setAppearance}
         onClose={() => setSettingsOpen(false)}
-      >
-        <header className="room-panel-heading">
-          <h1>Settings</h1>
-          <button type="button" className="room-close" aria-label="Close settings" onClick={() => setSettingsOpen(false)}>×</button>
-        </header>
-      </RoomDialog>
+      />
     </main>
   )
 }

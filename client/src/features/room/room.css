@@ -394,14 +394,6 @@ body:has(.room-dialog[open]) {
   background: #07091dc4;
 }
 
-.room-settings {
-  width: min(calc(100% - 2 * var(--room-padding)), 560px);
-  height: min(70svh, 460px);
-  border: 2px solid #b38355;
-  border-radius: 6px;
-  background: var(--paper);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .isometric-mailroom { transition: none; }
   .room-panel { animation: none; }

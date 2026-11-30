@@ -1,16 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import RoomArtwork from './RoomArtwork'
+import type { RoomAppearance } from './roomAppearance'
 import { drawStationOutline, pointPercent, roomLayout, scenePolygon, stationOrder, stations } from './roomLayout'
 import type { Station } from './roomLayout'
 
 type RoomSceneProps = {
   active: Station | null
+  appearance: RoomAppearance
   zoom: number
   onToggle: (station: Station) => void
   registerButton: (station: Station, button: HTMLButtonElement | null) => void
 }
 
-export default function RoomScene({ active, zoom, onToggle, registerButton }: RoomSceneProps) {
+export default function RoomScene({ active, appearance, zoom, onToggle, registerButton }: RoomSceneProps) {
   const [hover, setHover] = useState<Station | null>(null)
   const [focused, setFocused] = useState<Station | null>(null)
   const outline = useRef<HTMLCanvasElement>(null)
@@ -42,15 +45,7 @@ export default function RoomScene({ active, zoom, onToggle, registerButton }: Ro
     <div className="room-stage" ref={stage} role="group" aria-label="Mailroom furniture">
       <div className="room-stage-content" style={{ '--room-zoom': zoom } as CSSProperties}>
         <div className="room-scene">
-          <img
-            className="room-art"
-            src={roomLayout.image}
-            style={{ clipPath: scenePolygon(roomLayout.silhouette) }}
-            width={roomLayout.pixelSize}
-            height={roomLayout.pixelSize}
-            alt=""
-            draggable={false}
-          />
+          <RoomArtwork appearance={appearance} />
           <canvas
             className="room-outlines"
             ref={outline}

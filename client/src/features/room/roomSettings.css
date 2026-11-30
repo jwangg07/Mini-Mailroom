@@ -1,0 +1,161 @@
+.room-settings[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.room-settings {
+  width: min(calc(100% - 2 * var(--room-padding)), 870px);
+  max-height: calc(100svh - 2 * var(--room-padding));
+  border: 2px solid #b38355;
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.room-settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 20px;
+  min-height: 0;
+  padding: 16px clamp(12px, 2vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.room-settings-preview {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--night);
+}
+
+.room-settings-controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.room-settings-group,
+.room-colors {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.room-settings-group > legend {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--mail-border);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.room-colors > legend,
+.room-finish {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.room-colors > legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.room-colors > legend span {
+  margin-inline-start: 4px;
+  color: var(--mail-text-muted);
+  font-weight: 400;
+}
+
+.room-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.room-swatch {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+}
+
+.room-swatch-color {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #58483c;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #ba7b73 50%, #526741 50%);
+}
+
+.room-swatch input:checked ~ .room-swatch-color {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+}
+
+.room-swatch input:focus-visible ~ .room-swatch-color {
+  outline: 2px dashed #242a4a;
+  outline-offset: 4px;
+}
+
+.room-finish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.room-finish select {
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid #bcae9b;
+  border-radius: 4px;
+  background: #fffdf7;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.room-settings-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px clamp(12px, 2vw, 24px) 13px;
+  border-top: 1px solid var(--mail-border);
+}
+
+.room-settings-reset {
+  min-height: 38px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 650px) {
+  .room-settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    scroll-padding-top: calc(min(35svh, 250px) + 12px);
+  }
+
+  .room-settings-preview {
+    z-index: 1;
+    width: min(100%, 35svh, 250px);
+    justify-self: center;
+    box-shadow: 0 0 0 6px var(--paper);
+  }
+}
