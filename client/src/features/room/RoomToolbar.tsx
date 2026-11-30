@@ -1,6 +1,29 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { useSession } from '../auth/useSession'
 import './roomToolbar.css'
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+
+function RoomClock() {
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    let timeout: number
+    const minute = 60_000
+
+    function schedule() {
+      timeout = window.setTimeout(() => {
+        setNow(new Date())
+        schedule()
+      }, minute - Date.now() % minute)
+    }
+
+    schedule()
+    return () => window.clearTimeout(timeout)
+  }, [])
+
+  return <time className="room-clock" dateTime={now.toISOString()} title="Local time">{timeFormat.format(now)}</time>
+}
 
 type RoomToolbarProps = {
   session: ReturnType<typeof useSession>
@@ -59,6 +82,7 @@ export default function RoomToolbar({
           <p className="room-session-feedback" role={error ? 'alert' : 'status'}>{error ?? notice}</p>
         )}
       </div>
+      <RoomClock />
       <div className="room-corner-controls" role="group" aria-label="Room controls">
         <button
           type="button"

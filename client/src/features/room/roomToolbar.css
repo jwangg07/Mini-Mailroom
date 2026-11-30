@@ -1,12 +1,29 @@
+@font-face {
+  font-family: Silkscreen;
+  src: url('./assets/silkscreen-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 .room-toolbar {
   position: relative;
   z-index: 2;
   grid-column: 1 / -1;
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
   gap: 10px;
   width: 100%;
+}
+
+.room-clock {
+  justify-self: center;
+  color: #ffdf9b;
+  font-family: Silkscreen, ui-monospace, monospace;
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .room-account-corner {
@@ -17,8 +34,19 @@
 
 .room-corner-controls {
   display: flex;
-  flex: none;
+  justify-self: end;
   gap: 7px;
+}
+
+@media (max-width: 500px) {
+  .room-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .room-clock {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 .room-retro-button {
