@@ -17,7 +17,12 @@ from mcp.types import TextContent
 from pydantic import ValidationError
 
 from app.assistant.mail_tools import TurnResults, create_mailbox_server
-from app.assistant.schemas import AssistantRequest, AssistantResponse, WritePermission
+from app.assistant.schemas import (
+    AssistantRequest,
+    AssistantResponse,
+    MailboxToolActivity,
+    WritePermission,
+)
 from app.auth.models import User
 from app.mail.service import GmailService
 
@@ -79,7 +84,10 @@ def tool_parameters(schema: dict) -> dict:
 
 
 async def tool_output(
-    mailbox: Client, call: ChatCompletionMessageToolCall, allowed_tools: set[str]
+    mailbox: Client,
+    call: ChatCompletionMessageToolCall,
+    allowed_tools: set[str],
+    activity: list[MailboxToolActivity] | None,
 ) -> str:
     if call.function.name not in allowed_tools:
         return '{"error":"That tool is unavailable."}'
@@ -90,6 +98,13 @@ async def tool_output(
     if not isinstance(arguments, dict):
         return '{"error":"Tool arguments must be a JSON object."}'
     result = await mailbox.call_tool(call.function.name, arguments)
+    if activity is not None and len(activity) < 24:
+        activity.append(
+            MailboxToolActivity(
+                tool=call.function.name,
+                status="error" if result.is_error else "returned",
+            )
+        )
     if result.is_error:
         return json.dumps(
             {
@@ -268,7 +283,12 @@ async def run_assistant(
                         }
                     )
                     for call in calls:
-                        output = await tool_output(mailbox, call, allowed)
+                        output = await tool_output(
+                            mailbox,
+                            call,
+                            allowed,
+                            results.activity if request.include_activity else None,
+                        )
                         if authorization_error is not None:
                             raise authorization_error
                         messages.append(

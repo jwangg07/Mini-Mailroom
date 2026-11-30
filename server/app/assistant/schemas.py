@@ -30,6 +30,7 @@ class AssistantRequest(BaseModel):
     message_id: MessageId | None = None
     history: list[ChatExchange] = Field(default_factory=list, max_length=4)
     draft: DraftContext | Literal["sent", "uncertain", "compose"] | None = None
+    include_activity: bool = False
 
 
 class WritePermission(BaseModel):
@@ -60,8 +61,14 @@ class MessageLabelUpdate(BaseModel):
     label_ids: list[str]
 
 
+class MailboxToolActivity(BaseModel):
+    tool: str
+    status: Literal["returned", "error"]
+
+
 class AssistantResponse(BaseModel):
     answer: str
     actions: list[AssistantAction] | None = None
     label_updates: list[MessageLabelUpdate] | None = None
     draft_delivery: Literal["sent", "uncertain"] | None = None
+    activity: list[MailboxToolActivity] | None = None

@@ -8,23 +8,26 @@ import { useMessageReader } from '../mail/useMessageReader'
 type RoomFolderProps = {
   folder: MailFolder
   title: string
+  labelId?: string
 }
 
-export default function RoomFolder({ folder, title }: RoomFolderProps) {
+export default function RoomFolder({ folder, title, labelId }: RoomFolderProps) {
   const [unread, setUnread] = useState(false)
-  const page = useInbox(folder, unread)
+  const page = useInbox(folder, unread, labelId)
   const readerPane = useRef<HTMLDivElement>(null)
   const listPane = useRef<HTMLDivElement>(null)
   const lastOpenedId = useRef<string | null>(null)
-  const reader = useMessageReader(page.removeMessage, () => {
-    requestAnimationFrame(() => {
-      const list = listPane.current
-      const row = lastOpenedId.current
-        ? document.getElementById(`room-message-${lastOpenedId.current}`)
-        : null
-      const focusTarget = row ?? list
-      focusTarget?.focus({ preventScroll: true })
-    })
+  const reader = useMessageReader({
+    onRemove: page.removeMessage,
+    onClose: () => {
+      requestAnimationFrame(() => {
+        const row = lastOpenedId.current
+          ? document.getElementById(`room-message-${lastOpenedId.current}`)
+          : null
+        const focusTarget = row ?? listPane.current
+        focusTarget?.focus({ preventScroll: true })
+      })
+    },
   })
   const messageId = reader.selected?.id
   const reading = Boolean(reader.openingId || messageId || reader.error)
@@ -62,6 +65,7 @@ export default function RoomFolder({ folder, title }: RoomFolderProps) {
           compact
           unreadOnly={unread}
           showRecipients={folder === 'sent'}
+          emptyMessage={folder === 'label' ? 'No mail with this label.' : folder === 'trash' ? 'Trash is empty.' : undefined}
           updating={reader.updating}
           onOpenMessage={(id) => {
             lastOpenedId.current = id
@@ -82,7 +86,7 @@ export default function RoomFolder({ folder, title }: RoomFolderProps) {
               labelsError={reader.labelsError}
               updating={reader.updating}
               onClose={reader.closeMessage}
-              onTrash={() => void reader.updateMessage('trash')}
+              onTrash={folder !== 'trash' ? () => void reader.updateMessage('trash') : undefined}
               onArchive={folder === 'inbox' ? () => void reader.updateMessage('archive') : undefined}
               onLabelChange={(id, applied) => void reader.updateMessage({ id, applied })}
               folderName={title}

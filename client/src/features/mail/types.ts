@@ -1,4 +1,4 @@
-export type MailFolder = 'inbox' | 'sent' | 'archive'
+export type MailFolder = 'inbox' | 'sent' | 'archive' | 'trash' | 'label'
 
 export type MailSummary = {
   id: string
@@ -61,4 +61,5 @@ export type AssistantReply = {
   actions?: AssistantAction[]
   label_updates?: MessageLabelUpdate[]
   draft_delivery?: 'sent' | 'uncertain'
+  activity?: { tool: string; status: 'returned' | 'error' }[]
 }

@@ -5,6 +5,7 @@ import type { Components } from 'react-markdown'
 import { HttpError } from '../../lib/http'
 import { askAssistant, sendMail } from './api'
 import AssistantDraftCard from './AssistantDraftCard'
+import EmailBody from './EmailBody'
 import type { DraftDelivery } from './AssistantDraftCard'
 import type { AssistantReply, MailDraft, MailMessage, MessageLabelUpdate } from './types'
 import './assistant.css'
@@ -14,6 +15,7 @@ type Exchange = Question & { reply: AssistantReply }
 type ReportError = (message: string) => void
 
 type AssistantChatProps = {
+  variant?: 'sidebar' | 'dialogue'
   open: boolean
   selected: MailMessage | null
   updating: boolean
@@ -38,6 +40,18 @@ const messagePrompts = [
 ]
 
 const uncertainDelivery = 'Send result unknown. Check Sent in Gmail before sending again.'
+const toolLabels: Record<string, string> = {
+  read_recent_messages: 'Read recent mail',
+  search_mail: 'Search Gmail',
+  read_messages: 'Read selected mail',
+  list_labels: 'Look up labels',
+  prepare_draft: 'Prepare a draft',
+  suggest_label: 'Suggest a label',
+  change_labels: 'Update labels',
+  send_email: 'Request delivery',
+  read_draft: 'Read the current draft',
+  send_current_draft: 'Request draft delivery',
+}
 const markdownComponents: Components = {
   a: ({ children, href }) => href
     ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
@@ -55,6 +69,7 @@ function latestDraftId(turns: Exchange[]): string | undefined {
 }
 
 export default function AssistantChat({
+  variant = 'sidebar',
   open,
   selected,
   updating,
@@ -64,6 +79,7 @@ export default function AssistantChat({
   onLabelsUpdated,
   onOpenMessage,
 }: AssistantChatProps) {
+  const dialogue = variant === 'dialogue'
   const [includeMessage, setIncludeMessage] = useState(true)
   const [input, setInput] = useState('')
   const [turns, setTurns] = useState<Exchange[]>([])
@@ -175,6 +191,7 @@ export default function AssistantChat({
         history,
         message_id: message?.id,
         draft: closedDraft ? draftStatus : draft,
+        include_activity: dialogue || undefined,
       }, controller.signal)
       if (!controller.signal.aborted) {
         if (reply.label_updates?.length) onLabelsUpdated(reply.label_updates)
@@ -206,15 +223,18 @@ export default function AssistantChat({
   return (
     <aside
       id="mail-assistant"
-      className="assistant"
+      className={dialogue ? 'assistant assistant-dialogue' : 'assistant'}
       aria-labelledby="assistant-title"
       hidden={!open}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing) onClose()
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          onClose()
+        }
       }}
     >
       <header className="assistant-header">
-        <span className="assistant-mark" aria-hidden="true">✦</span>
+        {!dialogue && <span className="assistant-mark" aria-hidden="true">✦</span>}
         <h2 id="assistant-title">Mail assistant</h2>
         <button
           className="assistant-quiet"
@@ -229,7 +249,7 @@ export default function AssistantChat({
         </button>
       </header>
 
-      <div className="assistant-context">
+      {(!dialogue || selected) && <div className="assistant-context">
         {selected ? (
           <label>
             <input
@@ -241,11 +261,16 @@ export default function AssistantChat({
           </label>
         ) : <span>Inbox</span>}
         {message && <span className="assistant-subject" title={context}>{context}</span>}
-      </div>
+      </div>}
 
+      {dialogue && selected && <DialogueEmail key={selected.id} message={selected} />}
       <div ref={transcript} className="assistant-log" role="log" aria-label="Conversation">
         {!turns.length && !pending && (
-          <p className="assistant-empty">Ask about your mail, plan how to organize it, or write a draft.</p>
+          <p className="assistant-empty">
+            {dialogue
+              ? 'Evening! Need me to find a letter, sort your mail, or help draft a reply?'
+              : 'Ask about your mail, plan how to organize it, or write a draft.'}
+          </p>
         )}
         {turns.map((turn, index) => (
           <div className="assistant-turn" key={index}>
@@ -257,6 +282,19 @@ export default function AssistantChat({
               <div className="assistant-answer">
                 <Markdown skipHtml components={markdownComponents}>{turn.reply.answer}</Markdown>
               </div>
+              {dialogue && !!turn.reply.activity?.length && (
+                <details className="assistant-activity">
+                  <summary>Mailbox activity <span>{turn.reply.activity.length}</span></summary>
+                  <ol>
+                    {turn.reply.activity.map(({ tool, status }, activityIndex) => (
+                      <li key={activityIndex}>
+                        <span>{Object.hasOwn(toolLabels, tool) ? toolLabels[tool] : 'Mailbox tool'}</span>
+                        <span data-error={status === 'error'}>{status === 'error' ? 'Error' : 'Returned'}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
               {turn.reply.actions?.map((action, actionIndex) => {
                 if (action.kind === 'draft') {
                   const id = `${index}:${actionIndex}`
@@ -357,5 +395,16 @@ export default function AssistantChat({
         <p className="assistant-privacy">Prompts and relevant email text are processed by Groq.</p>
       </form>
     </aside>
+  )
+}
+
+function DialogueEmail({ message }: { message: MailMessage }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <details className="assistant-email" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Read selected email</summary>
+      {open && <EmailBody message={message} />}
+    </details>
   )
 }

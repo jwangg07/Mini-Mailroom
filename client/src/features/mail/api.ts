@@ -16,10 +16,12 @@ export function getInbox(
   signal: AbortSignal,
   folder: MailFolder = 'inbox',
   unread = false,
+  labelId?: string,
 ): Promise<InboxPage> {
   const query = new URLSearchParams({ page_token: pageToken })
   if (folder !== 'inbox') query.set('folder', folder)
   if (unread) query.set('unread', 'true')
+  if (labelId) query.set('label_id', labelId)
   return requestJson(
     `/api/mail/messages?${query}`,
     { signal },
@@ -88,6 +90,7 @@ export function askAssistant(
     history: AssistantExchange[]
     message_id?: string
     draft?: MailDraft | 'sent' | 'uncertain' | 'compose'
+    include_activity?: boolean
   },
   signal: AbortSignal,
 ): Promise<AssistantReply> {

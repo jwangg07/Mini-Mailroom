@@ -1,6 +1,6 @@
 import moonlitRoom from './assets/moonlit-room.webp'
 
-export type Station = 'inbox' | 'compose' | 'archive' | 'sent'
+export type Station = 'inbox' | 'compose' | 'organizer' | 'sent' | 'trash' | 'assistant'
 type Point = readonly [x: number, y: number]
 
 type StationLayout = {
@@ -32,20 +32,18 @@ export const stations: Record<Station, StationLayout> = {
     label: 'Compose',
     outline: [
       [300, 547], [313, 531], [313, 495], [372, 430], [423, 449],
-      [425, 492], [444, 481], [451, 458], [482, 449], [483, 420],
-      [494, 405], [513, 414], [511, 452], [536, 468], [536, 518],
-      [554, 539], [554, 647], [501, 670], [441, 652], [435, 680],
-      [344, 711], [303, 693],
+      [425, 493], [396, 513], [431, 523], [427, 554], [460, 580],
+      [428, 596], [428, 675], [344, 711], [303, 693],
     ],
     labelAnchor: [408, 703],
   },
-  archive: {
-    label: 'Archive',
+  organizer: {
+    label: 'Organizer',
     outline: [
       [602, 318], [649, 296], [649, 321], [699, 344], [735, 327],
       [761, 332], [735, 347], [735, 675], [720, 679], [603, 632],
     ],
-    labelAnchor: [669, 658],
+    labelAnchor: [665, 682],
   },
   sent: {
     label: 'Sent',
@@ -57,9 +55,30 @@ export const stations: Record<Station, StationLayout> = {
     ],
     labelAnchor: [477, 992],
   },
+  trash: {
+    label: 'Trash',
+    outline: [
+      [1073, 749], [1082, 734], [1102, 724], [1125, 725], [1147, 736],
+      [1154, 750], [1151, 772], [1143, 782], [1140, 823], [1125, 841],
+      [1107, 844], [1087, 838], [1078, 825], [1074, 778],
+    ],
+    labelAnchor: [1150, 850],
+  },
+  assistant: {
+    label: 'Talk to assistant',
+    outline: [
+      [477, 416], [486, 405], [502, 402], [512, 413], [511, 433],
+      [505, 451], [530, 463], [537, 480], [537, 506], [527, 515],
+      [538, 530], [535, 551], [515, 563], [491, 568], [486, 596],
+      [471, 597], [464, 572], [446, 570], [432, 556], [436, 538],
+      [455, 528], [477, 535], [471, 517], [449, 510], [447, 469],
+      [483, 450], [487, 433], [477, 428],
+    ],
+    labelAnchor: [488, 389],
+  },
 }
 
-export const stationOrder: readonly Station[] = ['inbox', 'compose', 'archive', 'sent']
+export const stationOrder: readonly Station[] = ['inbox', 'compose', 'assistant', 'organizer', 'sent', 'trash']
 
 export function pointPercent(coordinate: number) {
   return `${coordinate * 100 / roomLayout.sourceSize}%`
