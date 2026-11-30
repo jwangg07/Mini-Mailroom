@@ -1,6 +1,7 @@
 """Authenticated Gmail mailbox endpoints."""
 
 from collections.abc import Callable
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -8,7 +9,7 @@ from app.auth.rate_limit import limit_requests
 from app.auth.security import require_origin, require_user
 from app.auth.store import AuthStore
 from app.config import Settings
-from app.mail.schemas import InlineImageRequest, MailDraft, MailLabelChange
+from app.mail.schemas import InlineImageRequest, MailDraft, MailLabelChange, MailLabelId
 from app.mail.service import GmailService, MailFolder
 
 
@@ -30,10 +31,15 @@ def create_mail_router(
         page_token: str = Query("", max_length=2048),
         folder: MailFolder = "inbox",
         unread: bool = False,
+        label_id: Annotated[MailLabelId | None, Query()] = None,
     ):
         user = require_user(request, store, settings)
+        if (folder == "label") != (label_id is not None):
+            raise HTTPException(422, "A label ID is required only for the label folder")
         limit_requests(store, "mail", user["id"], settings.mail_requests_per_minute)
-        return mail_service().folder(user["id"], folder, page_token, unread=unread)
+        return mail_service().folder(
+            user["id"], folder, page_token, unread=unread, label_id=label_id
+        )
 
     @router.get("/api/mail/messages/{message_id}")
     def read_message(request: Request, message_id: str):

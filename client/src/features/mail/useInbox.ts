@@ -4,8 +4,8 @@ import type { InboxPage, MailFolder } from './types'
 
 const emptyPage: InboxPage = { messages: [], nextPageToken: null }
 
-export function useInbox(folder: MailFolder = 'inbox', unread = false) {
-  const scope = `${folder}:${unread}`
+export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?: string) {
+  const scope = `${folder}:${labelId ?? ''}:${unread}`
   const [result, setResult] = useState({ scope, page: emptyPage })
   const page = result.scope === scope ? result.page : emptyPage
   const [pageToken, setPageToken] = useState('')
@@ -20,7 +20,7 @@ export function useInbox(folder: MailFolder = 'inbox', unread = false) {
       setLoading(true)
       setError('')
       try {
-        const result = await getInbox(pageToken, controller.signal, folder, unread)
+        const result = await getInbox(pageToken, controller.signal, folder, unread, labelId)
         if (!controller.signal.aborted) setResult({ scope, page: result })
       } catch (reason) {
         if (!controller.signal.aborted) {
@@ -36,7 +36,7 @@ export function useInbox(folder: MailFolder = 'inbox', unread = false) {
     void loadInbox()
     // Paging, refresh, and unmount must not let an older response replace this page.
     return () => controller.abort()
-  }, [folder, unread, pageToken, reload, scope])
+  }, [folder, unread, labelId, pageToken, reload, scope])
 
   function refreshInbox() {
     setPageToken('')

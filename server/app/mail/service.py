@@ -15,7 +15,7 @@ from app.mail.formatting import (
 )
 from app.mail.gmail_client import GmailClient
 
-MailFolder = Literal["inbox", "sent", "archive"]
+MailFolder = Literal["inbox", "sent", "archive", "trash", "label"]
 
 
 class GmailService:
@@ -28,15 +28,28 @@ class GmailService:
         )
 
     def folder(
-        self, user_id: str, folder: MailFolder, page_token: str, *, unread: bool
+        self,
+        user_id: str,
+        folder: MailFolder,
+        page_token: str,
+        *,
+        unread: bool,
+        label_id: str | None = None,
     ) -> dict:
         if folder == "inbox" and not unread:
             return self.inbox(user_id, page_token)
         filters = {"pageToken": page_token}
         if folder == "archive":
             filters["q"] = "-in:inbox -in:sent -in:drafts -in:chats"
+        elif folder == "label":
+            if not label_id:
+                raise ValueError("A Gmail label is required for the label folder")
+            filters["labelIds"] = label_id
         else:
             filters["labelIds"] = folder.upper()
+        if folder == "trash":
+            # Gmail excludes Trash from list results unless explicitly requested.
+            filters["includeSpamTrash"] = "true"
         if unread:
             filters["q"] = f"{filters.get('q', '')} is:unread".strip()
         return self._message_page(user_id, filters, 20)

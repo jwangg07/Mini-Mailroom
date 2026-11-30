@@ -18,10 +18,11 @@ export default function Mailbox() {
   const assistantButton = useRef<HTMLButtonElement>(null)
   const readingPane = useRef<HTMLElement>(null)
   const {
-    selected, setSelected, labels, labelsError, openingId, updating, error,
-    openMessage, closeMessage, updateMessage, updatePending,
-  } = useMessageReader(inbox.removeMessage, () => {
-    requestAnimationFrame(() => inboxButton.current?.focus())
+    selected, labels, labelsError, openingId, updating, error,
+    openMessage, closeMessage, updateMessage, applyLabelUpdates,
+  } = useMessageReader({
+    onRemove: inbox.removeMessage,
+    onClose: () => requestAnimationFrame(() => inboxButton.current?.focus()),
   })
 
   const selectedId = selected?.id
@@ -111,14 +112,7 @@ export default function Mailbox() {
           reportError('Open the email you want to update first.')
           return Promise.resolve(false)
         }}
-        onLabelsUpdated={(updates) => {
-          if (updatePending.current) return
-          setSelected((current) => {
-            if (!current) return current
-            const update = updates.find(({ message_id }) => message_id === current.id)
-            return update ? { ...current, labelIds: update.label_ids } : current
-          })
-        }}
+        onLabelsUpdated={applyLabelUpdates}
         onOpenMessage={openMessage}
       />
       <ComposeForm ref={composeForm} open={composing} onClose={() => {

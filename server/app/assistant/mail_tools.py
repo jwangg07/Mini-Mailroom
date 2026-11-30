@@ -23,6 +23,7 @@ from app.assistant.schemas import (
     DraftContext,
     DraftSubject,
     LabelAction,
+    MailboxToolActivity,
     MessageId,
     MessageLabelUpdate,
     WritePermission,
@@ -59,6 +60,7 @@ class TurnResults:
     draft_delivery: Literal["sent", "uncertain"] | None = None
     label_failures: set[str] = field(default_factory=set)
     done: bool = False
+    activity: list[MailboxToolActivity] = field(default_factory=list)
 
     def response(self, answer: str = "") -> AssistantResponse:
         if not answer:
@@ -79,6 +81,7 @@ class TurnResults:
             actions=self.actions or None,
             label_updates=list(self.labels.values()) or None,
             draft_delivery=self.draft_delivery,
+            activity=self.activity or None,
         )
 
 
