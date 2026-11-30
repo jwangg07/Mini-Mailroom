@@ -42,8 +42,9 @@ Requirements: Node.js 24, Python 3.11.1, and
    npm.cmd run dev
    ```
 
-5. Open **http://localhost:5173** and click **Sign in with Google**. After Google
-   approval, the page shows your account and inbox. Enable the Gmail API in your
+5. Open **http://localhost:5173**, select a piece of furniture, and click **Sign in with Google**.
+   Use **http://localhost:5173/dev** for the original mailbox and assistant.
+   Enable the Gmail API in your
    Google Cloud project. Use **Reconnect Gmail** if an older grant lacks mail
    access or a refresh token. Sign out disconnects Gmail and ends your app sessions on all devices.
 

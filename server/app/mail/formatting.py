@@ -26,7 +26,7 @@ def _headers(part: dict) -> dict[str, str]:
 
 def mail_summary(data: dict) -> dict:
     headers = _headers(data.get("payload", {}))
-    return {
+    summary = {
         "id": data["id"],
         "threadId": data.get("threadId"),
         "from": headers.get("from", ""),
@@ -35,6 +35,9 @@ def mail_summary(data: dict) -> dict:
         "snippet": data.get("snippet", ""),
         "unread": "UNREAD" in data.get("labelIds", []),
     }
+    if "to" in headers:
+        summary["to"] = headers["to"]
+    return summary
 
 
 def mail_message(data: dict) -> dict:

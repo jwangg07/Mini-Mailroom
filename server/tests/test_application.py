@@ -20,6 +20,9 @@ def test_static_frontend_and_api_precedence_from_another_directory(
     app = application.create_app(Settings(_env_file=None), store=MemoryAuthStore())
     with TestClient(app) as client:
         assert "Built frontend" in client.get("/").text
+        assert "Built frontend" in client.get("/dev").text
+        assert "Built frontend" in client.get("/dev/").text
+        assert client.get("/dev/unknown").status_code == 404
         assert client.get("/asset.js").status_code == 200
         assert client.get("/health").json() == {"status": "ok"}
         account = client.get("/auth/me")

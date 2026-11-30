@@ -35,6 +35,9 @@ def check(base):
     assets = Assets()
     assets.feed(page)
     assert assets.has_root and assets.paths, "Built React app missing"
+    with urlopen(urljoin(base, "dev"), timeout=30) as response:
+        assert response.status == 200
+        assert response.read().decode() == page, "Dev route must serve the React app"
     for path in assets.paths:
         url = urljoin(base, path)
         assert urlsplit(url).netloc == urlsplit(base).netloc, "Unexpected asset origin"

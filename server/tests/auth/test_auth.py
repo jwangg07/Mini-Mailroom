@@ -41,14 +41,14 @@ def client():
         yield client
 
 
-def start_login(client):
-    response = client.get("/auth/google/login")
+def start_login(client, *, return_to_dev=False):
+    response = client.get("/auth/google/login", params={"return_to_dev": return_to_dev})
     assert response.status_code == 303
     return parse_qs(urlsplit(response.headers["location"]).query)
 
 
-def complete_login(client, monkeypatch, *, claims_override=None):
-    params = start_login(client)
+def complete_login(client, monkeypatch, *, claims_override=None, return_to_dev=False):
+    params = start_login(client, return_to_dev=return_to_dev)
     flow = Mock(
         credentials=SimpleNamespace(
             id_token="private-id-token",
@@ -96,6 +96,12 @@ def test_missing_configuration_redirects_with_safe_error():
     app = main.create_app(Settings(_env_file=None))
     with TestClient(app, follow_redirects=False) as client:
         assert "not_configured" in client.get("/auth/google/login").headers["location"]
+
+
+def test_dev_sign_in_returns_to_the_dev_mailbox(client, monkeypatch):
+    response, _, _ = complete_login(client, monkeypatch, return_to_dev=True)
+    assert response.headers["location"] == "http://localhost:5173/dev"
+    assert client.get("/auth/me").json()["user"]["email"] == "tester@example.com"
 
 
 def test_callback_requires_matching_browser_state(client, monkeypatch):

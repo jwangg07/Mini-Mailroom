@@ -1,6 +1,7 @@
 """Gmail mailbox operations."""
 
 from concurrent.futures import ThreadPoolExecutor
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import HTTPException
@@ -14,6 +15,8 @@ from app.mail.formatting import (
 )
 from app.mail.gmail_client import GmailClient
 
+MailFolder = Literal["inbox", "sent", "archive"]
+
 
 class GmailService:
     def __init__(self, client: GmailClient):
@@ -23,6 +26,20 @@ class GmailService:
         return self._message_page(
             user_id, {"labelIds": "INBOX", "pageToken": page_token}, limit
         )
+
+    def folder(
+        self, user_id: str, folder: MailFolder, page_token: str, *, unread: bool
+    ) -> dict:
+        if folder == "inbox" and not unread:
+            return self.inbox(user_id, page_token)
+        filters = {"pageToken": page_token}
+        if folder == "archive":
+            filters["q"] = "-in:inbox -in:sent -in:drafts -in:chats"
+        else:
+            filters["labelIds"] = folder.upper()
+        if unread:
+            filters["q"] = f"{filters.get('q', '')} is:unread".strip()
+        return self._message_page(user_id, filters, 20)
 
     def recent_messages(self, user_id: str, limit: int, page_token: str = "") -> dict:
         return self._message_page(
@@ -39,10 +56,13 @@ class GmailService:
     ) -> dict:
         request = self.client.for_requests(user_id, "GET").request
         page = request("/messages", params={**filters, "maxResults": limit})
+        metadata_headers = ["From", "Subject", "Date"]
+        if filters.get("labelIds") == "SENT":
+            metadata_headers.append("To")
         params = (
             {"format": "full"}
             if full
-            else {"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]}
+            else {"format": "metadata", "metadataHeaders": metadata_headers}
         )
         format_message = mail_message if full else mail_summary
 
