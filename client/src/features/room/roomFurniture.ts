@@ -1,5 +1,3 @@
-// Paint in this order so the cabinet, shelf, desk, and chair edges overlap
-// the same way as in the room artwork.
 export const furnitureChoices = {
   'filing-cabinet': 'Filing cabinet',
   'mail-shelf': 'Mail shelf',
