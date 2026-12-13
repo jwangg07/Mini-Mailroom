@@ -1,61 +1,43 @@
-import { lightChannel, loadFurnitureAsset, loadFurnitureLayers, paintFurniture } from './drawFurniture'
-import { roomColors } from './roomAppearance'
+import colorUrl from './assets/furniture/scene-color.png'
+import lightUrl from './assets/furniture/scene-light.png'
+import materialUrl from './assets/furniture/scene-material.png'
+import pieceUrl from './assets/furniture/pieces.png'
+import { finishNames, paintRoom, pieceLayers } from './drawFurniture'
+import type { Finishes, RoomLayers } from './drawFurniture'
 import type { RoomAppearance } from './roomAppearance'
+import type { PieceId } from './roomFurniture'
 import { roomLayout } from './roomLayout'
 
-type Color = readonly [number, number, number]
 type Pixels = Uint8ClampedArray
-type Material = {
-  color: Color
-  texture?: Pixels
-  originalBrightness: number
-  original: boolean
-}
-
-const assets = import.meta.glob<string>('./assets/appearance/*.png', {
-  eager: true, import: 'default', query: '?url',
-})
-const artwork = new Map<string, Promise<Pixels>>()
 const size = roomLayout.pixelSize
-const neutral = 160
-// The map identifies the room material in red and its ambient shading in green.
-// Projected light and contact shadows come from separate masks.
-const surfaces = {
-  wall: 32,
-  floor: 64,
-  floorEdge: 96,
-  roofTrim: 128,
-  baseboards: 160,
-  windowFrame: 192,
-  windowPanes: 224,
-}
-const nightFloorLight: Color = [65, 96, 236]
-const nightFurnitureLight: Color = [138, 183, 255]
-const dayLight: Color = [255, 224, 161]
-const lampLight: Color = [255, 194, 115]
-const wallLampLight: Color = [255, 195, 104]
-const shadowColor: Color = [59, 27, 44]
+const assets = import.meta.glob<string>([
+  './assets/appearance/*.png', '!./assets/appearance/room-base.png',
+  '!./assets/appearance/surface-map.png', '!./assets/appearance/window-floor.png',
+  '!./assets/appearance/lamp-walls.png',
+], { eager: true, import: 'default', query: '?url' })
+const artwork = new Map<string, Promise<Pixels>>()
 
-async function readPixels(url: string) {
+async function readPixels(url: string, width: number, height: number) {
   const image = new Image()
   image.src = url
   await image.decode()
-  if (image.naturalWidth !== size || image.naturalHeight !== size) {
-    throw new Error(`Room layers must be ${size} × ${size} pixels`)
+  if (image.naturalWidth !== width || image.naturalHeight !== height) {
+    throw new Error(`Room layer must be ${width} × ${height} pixels`)
   }
   const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
+  canvas.width = width
+  canvas.height = height
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Room preview needs a 2D canvas')
   context.drawImage(image, 0, 0)
-  return context.getImageData(0, 0, size, size).data
+  return context.getImageData(0, 0, width, height).data
 }
 
-function loadPixels(url: string) {
+function loadPixels(url: string, width = size, height = size) {
+  if (!url) throw new Error('Missing room artwork')
   const cached = artwork.get(url)
   if (cached) return cached
-  const promise = readPixels(url).catch((error) => {
+  const promise = readPixels(url, width, height).catch((error) => {
     artwork.delete(url)
     throw error
   })
@@ -63,106 +45,72 @@ function loadPixels(url: string) {
   return promise
 }
 
-function loadLayer(finish: string, prefix = '') {
-  return loadPixels(assets[`./assets/appearance/${prefix}${finish}.png`])
+export function loadSelectionMap() {
+  return loadPixels(materialUrl)
 }
 
-function loadFinish(finish: string, prefix = '') {
-  return finish === 'original' ? undefined : loadLayer(finish, prefix)
+async function loadFinishes(appearance: RoomAppearance) {
+  const names = finishNames(appearance)
+  const textures: Finishes = {}
+  await Promise.all((Object.keys(names) as (keyof Finishes)[]).map(async (key) => {
+    const name = names[key]
+    if (name !== 'original') textures[key] = await loadPixels(assets[`./assets/appearance/${name}.png`])
+  }))
+  return textures
 }
 
 export async function renderRoomAppearance(appearance: RoomAppearance) {
-  const loadFurniture = (name: string) => loadFurnitureAsset(loadPixels, name)
-  const [base, furniture, map, lamp, window, shadows, carrierShadow, parcelShadow,
-    wallTexture, floorTexture, trimTexture, frameTexture, sky] = await Promise.all([
-    loadLayer('room-base'),
-    loadFurnitureLayers(loadPixels, appearance.furnitureColors),
-    loadLayer('surface-map'),
-    loadLayer('lamp-walls'),
-    loadLayer('window-floor'),
-    loadFurniture('floor-shadows'),
-    loadFurniture('decor/shadows/mail-carrier'),
-    loadFurniture('decor/shadows/floor-parcels'),
-    loadFinish(appearance.wallFinish),
-    loadFinish(appearance.floorFinish),
-    loadFinish(appearance.trimFinish, 'trim-'),
-    loadFinish(appearance.frameFinish, 'frame-'),
-    loadFinish(appearance.windowView),
+  const [color, material, light, textures] = await Promise.all([
+    loadPixels(colorUrl), loadSelectionMap(), loadPixels(lightUrl), loadFinishes(appearance),
   ])
-
-  const wallColor = roomColors[appearance.wallColor].rgb
-  const floorColor = roomColors[appearance.floorColor].rgb
-  const accent = roomColors[appearance.accentColor].rgb
-  const materials: Record<number, Material> = {
-    [surfaces.wall]: {
-      color: wallColor ?? [177, 114, 118], texture: wallTexture,
-      originalBrightness: 135, original: !wallColor && !wallTexture,
-    },
-    [surfaces.floor]: {
-      color: floorColor ?? [174, 86, 52], texture: floorTexture,
-      originalBrightness: 112, original: !floorColor && !floorTexture,
-    },
-    [surfaces.floorEdge]: {
-      color: floorColor ?? [174, 86, 52], texture: floorTexture,
-      originalBrightness: 112, original: !floorColor && !floorTexture,
-    },
-    [surfaces.roofTrim]: {
-      color: accent ?? [157, 77, 42], texture: trimTexture,
-      originalBrightness: 122, original: !accent && !trimTexture,
-    },
-    [surfaces.baseboards]: {
-      color: accent ?? [85, 104, 55], texture: trimTexture,
-      originalBrightness: 77, original: !accent && !trimTexture,
-    },
-    [surfaces.windowFrame]: {
-      color: accent ?? [94, 107, 55], texture: frameTexture,
-      originalBrightness: 76, original: !accent && !frameTexture,
-    },
-  }
-
-  const daylight = appearance.windowView === 'daylight'
-  const floorLight = daylight ? dayLight : nightFloorLight
-  const pixels = new Uint8ClampedArray(base)
-  for (let index = 0; index < pixels.length; index += 4) {
-    const surface = map[index]
-    if (surface === surfaces.windowPanes && sky?.[index + 3]) {
-      pixels.set(sky.subarray(index, index + 3), index)
-      continue
-    }
-    const material = materials[surface]
-    if (!material) continue
-    const isFloor = surface === surfaces.floor || surface === surfaces.floorEdge
-    const luminance = base[index] * 0.45 + base[index + 1] * 0.4 + base[index + 2] * 0.15
-    const shading = map[index + 1] / neutral
-    const brightness = material.texture
-      ? (material.texture[index + 3] ? material.texture[index] / neutral : 1) * shading
-      : luminance / material.originalBrightness
-
-    for (let channel = 0; channel < 3; channel += 1) {
-      if (!material.original) {
-        pixels[index + channel] = Math.min(255, Math.round(material.color[channel] * brightness))
-      }
-    }
-
-    if (isFloor) {
-      const windowStrength = window[index + 3] / 255 * (daylight ? 0.62 : 1)
-      const paintedLuminance = pixels[index] * 0.3 + pixels[index + 1] * 0.6 + pixels[index + 2] * 0.1
-      const reflectance = 0.61 + paintedLuminance / 256
-      const shadowStrength = Math.round(Math.max(
-        shadows[index + 3], carrierShadow[index + 3], parcelShadow[index + 3],
-      ) * 0.76) / 255
-      for (let channel = 0; channel < 3; channel += 1) {
-        const cast = Math.min(255, floorLight[channel] * reflectance)
-        const lit = Math.round(pixels[index + channel] * (1 - windowStrength) + cast * windowStrength)
-        pixels[index + channel] = Math.round(lit * (1 - shadowStrength) + shadowColor[channel] * shadowStrength)
-      }
-    } else if (surface !== surfaces.windowFrame) {
-      const lampStrength = lamp[index + 3] / 255 * 0.45
-      for (let channel = 0; channel < 3; channel += 1) {
-        pixels[index + channel] = lightChannel(pixels[index + channel], wallLampLight[channel], lampStrength)
-      }
-    }
-  }
-  paintFurniture(pixels, furniture, lampLight, daylight ? dayLight : nightFurnitureLight)
+  const pixels = paintRoom({ color, material, light }, appearance, textures)
   return new ImageData(pixels, size, size)
+}
+
+// Reuse the frame when saving a PNG or opening the room in Strict Mode.
+const frames = new WeakMap<RoomAppearance, Promise<ImageData>>()
+
+export function roomFrame(appearance: RoomAppearance) {
+  const cached = frames.get(appearance)
+  if (cached) return cached
+  const frame = renderRoomAppearance(appearance).catch(error => {
+    frames.delete(appearance)
+    throw error
+  })
+  frames.set(appearance, frame)
+  return frame
+}
+
+const sprites = new Map<PieceId, RoomLayers>()
+
+export async function pieceFrame(appearance: RoomAppearance, id: PieceId) {
+  const { atlas } = roomLayout
+  const { width, height } = atlas.frames[id]
+  let layers = sprites.get(id)
+  if (!layers) {
+    const sheet = await loadPixels(pieceUrl, atlas.width, 3 * atlas.height)
+    layers = pieceLayers(sheet, atlas, id)
+    sprites.set(id, layers)
+  }
+  return new ImageData(paintRoom(layers, appearance), width, height)
+}
+
+export async function downloadRoom(appearance: RoomAppearance, id?: PieceId) {
+  const frame = await (id ? pieceFrame(appearance, id) : roomFrame(appearance))
+  const source = document.createElement('canvas')
+  source.width = frame.width
+  source.height = frame.height
+  const output = document.createElement('canvas')
+  output.width = frame.width * 4
+  output.height = frame.height * 4
+  const input = source.getContext('2d')
+  const context = output.getContext('2d')
+  if (!input || !context) throw new Error('Room export needs a 2D canvas')
+  input.putImageData(frame, 0, 0)
+  context.imageSmoothingEnabled = false
+  context.drawImage(source, 0, 0, output.width, output.height)
+  const link = document.createElement('a')
+  link.href = output.toDataURL('image/png')
+  link.download = `${id ?? 'mini-mailroom'}-${appearance.windowView}.png`
+  link.click()
 }

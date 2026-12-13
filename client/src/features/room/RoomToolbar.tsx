@@ -30,11 +30,13 @@ type RoomToolbarProps = {
   canZoomIn: boolean
   canZoomOut: boolean
   onZoom: (direction: -1 | 1) => void
+  showLabels: boolean
+  onToggleLabels: () => void
   onSettings: () => void
 }
 
 export default function RoomToolbar({
-  session, canZoomIn, canZoomOut, onZoom, onSettings,
+  session, canZoomIn, canZoomOut, onZoom, showLabels, onToggleLabels, onSettings,
 }: RoomToolbarProps) {
   const { user, loading, signingOut, error, notice, signOut } = session
   const signInLink = useRef<HTMLAnchorElement>(null)
@@ -103,6 +105,19 @@ export default function RoomToolbar({
           onClick={() => onZoom(1)}
         >
           <span className="room-control-icon room-plus" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="room-retro-button"
+          aria-label="Furniture labels"
+          aria-pressed={showLabels}
+          title={showLabels ? 'Hide furniture labels' : 'Show furniture labels'}
+          onClick={onToggleLabels}
+        >
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
+            <path fillRule="evenodd" d="M1 4h20v13H1zM3 6v9h16V6zM5 8h12v2H5zM5 11h8v2H5z" />
+            {!showLabels && <path d="M1 19h3v-3h3v-3h3v-3h3V7h3V4h3V1h2v4h-2v3h-3v3h-3v3h-3v3H7v3H4v1H1z" />}
+          </svg>
         </button>
         <button
           type="button"

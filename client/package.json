@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "room:export": "node art/room/export.mjs",
+    "room:test": "node --test art/room/room.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -21,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.90.0",
+    "pngjs": "^7.0.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   }

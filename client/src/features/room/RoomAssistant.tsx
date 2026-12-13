@@ -3,10 +3,21 @@ import type { ReactNode } from 'react'
 import type { MailDraft } from '../mail/types'
 import { useMessageReader } from '../mail/useMessageReader'
 import RoomDialog from './RoomDialog'
+import RoomArtwork from './RoomArtwork'
+import type { RoomPicture } from './useRoomPicture'
 import { roomLayout } from './roomLayout'
 import './roomAssistant.css'
 
 const AssistantChat = lazy(() => import('../mail/AssistantChat'))
+
+// Keep two pixels of breathing room around the full registered silhouette.
+const assistant = roomLayout.atlas.frames['seated-assistant']
+const portrait = {
+  aspectRatio: `${assistant.width + 4} / ${assistant.height + 4}`,
+  '--portrait-left': `${(2 - assistant.x) * 100 / (assistant.width + 4)}%`,
+  '--portrait-top': `${(2 - assistant.y) * 100 / (assistant.height + 4)}%`,
+  '--portrait-size': `${roomLayout.pixelSize * 100 / (assistant.width + 4)}%`,
+}
 
 type DialogueProps = {
   open: boolean
@@ -15,12 +26,14 @@ type DialogueProps = {
 }
 
 type RoomAssistantProps = DialogueProps & {
+  picture: RoomPicture
+  daylight: boolean
   started: boolean
   userId?: string
   signIn: ReactNode
 }
 
-export default function RoomAssistant({ open, onClose, onUseDraft, started, userId, signIn }: RoomAssistantProps) {
+export default function RoomAssistant({ open, onClose, onUseDraft, started, userId, signIn, picture, daylight }: RoomAssistantProps) {
   const guestHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -36,8 +49,8 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
       onClose={onClose}
     >
       <div className="room-assistant-portrait" aria-hidden="true">
-        <div className="room-portrait-window">
-          <img src={roomLayout.image} alt="" draggable={false} />
+        <div className="room-portrait-window" style={portrait}>
+          {open && <RoomArtwork picture={picture} portrait />}
         </div>
       </div>
       {userId ? started && (
@@ -51,7 +64,7 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
             <button type="button" className="room-close" aria-label="Close assistant" onClick={onClose}>×</button>
           </header>
           <div className="room-panel-scroll">
-            <p className="room-assistant-welcome">Evening! Connect Gmail and I can help you sort your mail.</p>
+            <p className="room-assistant-welcome">{daylight ? 'Hello!' : 'Evening!'} Connect Gmail and I can help you sort your mail.</p>
             {signIn}
           </div>
         </div>

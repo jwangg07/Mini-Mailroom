@@ -1,5 +1,5 @@
-import { furnitureIds } from './roomFurniture'
-import type { FurnitureId } from './roomFurniture'
+import { pieces } from './roomFurniture.ts'
+import type { PieceId } from './roomFurniture.ts'
 
 export const roomColors = {
   original: { label: 'Original', rgb: null },
@@ -38,25 +38,28 @@ export const windowViews = {
   moonlit: 'Moonlit',
 } as const
 
-export type RoomColor = keyof typeof roomColors
+export type Color = readonly [number, number, number]
+export type Swatch = keyof typeof roomColors
+export type RoomColor = Swatch | `#${string}`
 
-const appearanceOptions = {
-  wallColor: roomColors,
-  wallFinish: wallFinishes,
-  floorColor: roomColors,
-  floorFinish: floorFinishes,
-  accentColor: roomColors,
-  trimFinish: trimFinishes,
-  frameFinish: trimFinishes,
-  windowView: windowViews,
+export function isRoomColor(value: unknown): value is RoomColor {
+  return typeof value === 'string' && (Object.hasOwn(roomColors, value) || /^#[0-9a-f]{6}$/i.test(value))
 }
 
-type RoomMaterials = {
-  [Field in keyof typeof appearanceOptions]: keyof typeof appearanceOptions[Field]
+export function colorRgb(color: RoomColor): Color | null {
+  if (!color.startsWith('#')) return roomColors[color as Swatch].rgb
+  const value = parseInt(color.slice(1), 16)
+  return [value >> 16, (value >> 8) & 255, value & 255]
 }
 
-export type RoomAppearance = RoomMaterials & {
-  furnitureColors: Partial<Record<FurnitureId, RoomColor>>
+const finishes = { wallFinish: wallFinishes, floorFinish: floorFinishes,
+  trimFinish: trimFinishes, frameFinish: trimFinishes, windowView: windowViews }
+const paint = ['wallColor', 'floorColor', 'accentColor'] as const
+type Finishes = { [Field in keyof typeof finishes]: keyof typeof finishes[Field] }
+
+export type RoomAppearance = Finishes & Record<typeof paint[number], RoomColor> & {
+  showLabels: boolean
+  furnitureColors: Partial<Record<PieceId, RoomColor>>
 }
 
 const storageKey = 'mini-mailroom.room-appearance.v1'
@@ -69,10 +72,11 @@ export const defaultAppearance: RoomAppearance = {
   trimFinish: 'original',
   frameFinish: 'original',
   windowView: 'original',
+  showLabels: true,
   furnitureColors: {},
 }
 
-const fields = Object.keys(appearanceOptions) as (keyof RoomMaterials)[]
+const fields = Object.keys(finishes) as (keyof Finishes)[]
 
 export function readRoomAppearance(): RoomAppearance {
   const appearance: RoomAppearance = { ...defaultAppearance, furnitureColors: {} }
@@ -80,18 +84,22 @@ export function readRoomAppearance(): RoomAppearance {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
     if (!saved || typeof saved !== 'object') return appearance
     for (const field of fields) {
-      const value = Reflect.get(saved, field)
-      if (typeof value === 'string' && Object.hasOwn(appearanceOptions[field], value)) {
+      const value: unknown = Reflect.get(saved, field)
+      if (typeof value === 'string' && Object.hasOwn(finishes[field], value)) {
         Reflect.set(appearance, field, value)
       }
     }
+    for (const field of paint) {
+      const value: unknown = Reflect.get(saved, field)
+      if (isRoomColor(value)) appearance[field] = value
+    }
+    const showLabels: unknown = Reflect.get(saved, 'showLabels')
+    if (typeof showLabels === 'boolean') appearance.showLabels = showLabels
     const colors: unknown = Reflect.get(saved, 'furnitureColors')
     if (colors && typeof colors === 'object') {
-      for (const id of furnitureIds) {
+      for (const id of pieces) {
         const color: unknown = Reflect.get(colors, id)
-        if (typeof color === 'string' && color !== 'original' && Object.hasOwn(roomColors, color)) {
-          appearance.furnitureColors[id] = color as RoomColor
-        }
+        if (isRoomColor(color) && color !== 'original') appearance.furnitureColors[id] = color
       }
     }
   } catch {
@@ -109,6 +117,6 @@ export function saveRoomAppearance(appearance: RoomAppearance) {
 }
 
 export function isOriginalAppearance(appearance: RoomAppearance) {
-  return fields.every((field) => appearance[field] === defaultAppearance[field])
-    && Object.values(appearance.furnitureColors).every((color) => color === 'original')
+  return [...fields, ...paint].every(field => appearance[field] === defaultAppearance[field])
+    && Object.values(appearance.furnitureColors).every(color => color === 'original')
 }

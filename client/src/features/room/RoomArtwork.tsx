@@ -1,49 +1,41 @@
-import { useEffect, useRef } from 'react'
-import { renderRoomAppearance } from './drawRoomAppearance'
-import { isOriginalAppearance } from './roomAppearance'
-import type { RoomAppearance } from './roomAppearance'
-import { roomLayout, scenePolygon } from './roomLayout'
+import { useLayoutEffect, useRef } from 'react'
+import { roomLayout } from './roomLayout'
+import type { RoomPicture } from './useRoomPicture'
 
-const artworkStyle = { clipPath: scenePolygon(roomLayout.silhouette) }
+type Props = {
+  picture: RoomPicture
+  selectionFailed?: boolean
+  portrait?: boolean
+}
 
-export default function RoomArtwork({ appearance }: { appearance: RoomAppearance }) {
+export default function RoomArtwork({ picture, selectionFailed, portrait }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const customized = !isOriginalAppearance(appearance)
+  const { image, piece, failed, retry, onMissingStill } = picture
   const size = roomLayout.pixelSize
 
-  useEffect(() => {
-    if (!customized) return
-    const context = canvas.current?.getContext('2d')
-    if (!context) return
-    let current = true
-    void renderRoomAppearance(appearance).then((pixels) => {
-      if (current) context.putImageData(pixels, 0, 0)
-    }).catch(() => {
-      if (current) context.clearRect(0, 0, size, size)
-    })
-    return () => { current = false }
-  }, [appearance, customized, size])
+  useLayoutEffect(() => {
+    if (image) canvas.current?.getContext('2d')?.putImageData(image, 0, 0)
+  }, [image])
 
   return (
     <>
-      <img
-        className="room-art"
-        src={roomLayout.image}
-        style={artworkStyle}
-        width={size}
-        height={size}
-        alt=""
-        draggable={false}
-      />
-      {customized && (
-        <canvas
-          className="room-art"
-          ref={canvas}
-          style={artworkStyle}
-          width={size}
-          height={size}
-          aria-hidden="true"
-        />
+      {image ? (
+        <canvas className={piece ? 'room-piece-art' : 'room-art'} ref={canvas}
+          width={image.width} height={image.height} aria-hidden="true" />
+      ) : piece ? (
+        !failed && <span className="room-piece-art" aria-hidden="true" />
+      ) : (
+        <img className="room-art" src={roomLayout.image} width={size} height={size}
+          alt="" draggable={false} onError={onMissingStill} />
+      )}
+      {!portrait && (failed || selectionFailed) && (
+        <div className="room-art-error" role="alert">
+          {piece ? 'Piece unavailable' : failed ? 'Room unavailable' : 'Picker unavailable'}
+          <button type="button" onClick={event => {
+            event.stopPropagation()
+            retry()
+          }}>Retry</button>
+        </div>
       )}
     </>
   )

@@ -8,7 +8,7 @@ RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; \
     npm ci
 COPY client/ ./
-RUN npm run build && npm run lint
+RUN npm run build && npm run lint && npm run room:test
 
 # Share a patched Debian 13 base between build and runtime stages.
 FROM python:3.12.15-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704 AS python-base

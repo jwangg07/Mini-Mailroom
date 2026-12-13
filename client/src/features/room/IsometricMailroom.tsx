@@ -10,6 +10,7 @@ import RoomSettings from './RoomSettings'
 import RoomToolbar from './RoomToolbar'
 import { readRoomAppearance, saveRoomAppearance } from './roomAppearance'
 import { stations } from './roomLayout'
+import { useRoomPicture } from './useRoomPicture'
 import type { Station } from './roomLayout'
 import '../mail/mail.css'
 import './room.css'
@@ -24,6 +25,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [appearance, setAppearance] = useState(readRoomAppearance)
+  const picture = useRoomPicture(appearance)
   const [zoomStep, setZoomStep] = useState(1)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const composeForm = useRef<ComposeFormHandle>(null)
@@ -76,6 +78,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
     <main
       className="isometric-mailroom"
       data-panel-open={mailPanelOpen}
+      data-view={appearance.windowView}
       aria-label="Mini Mailroom"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
@@ -89,11 +92,17 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         canZoomOut={zoomStep > 0}
         canZoomIn={zoomStep < zoomLevels.length - 1}
         onZoom={(direction) => setZoomStep((step) => Math.max(0, Math.min(zoomLevels.length - 1, step + direction)))}
-        onSettings={() => setSettingsOpen(true)}
+        showLabels={appearance.showLabels}
+        onToggleLabels={() => setAppearance(current => ({ ...current, showLabels: !current.showLabels }))}
+        onSettings={() => {
+          if (picture.failed) picture.retry()
+          setSettingsOpen(true)
+        }}
       />
       <RoomScene
         active={assistantOpen ? 'assistant' : active}
-        appearance={appearance}
+        picture={picture}
+        showLabels={appearance.showLabels}
         zoom={zoomLevels[zoomStep]}
         onToggle={toggleStation}
         registerButton={(station, button) => {
@@ -125,6 +134,8 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         )}
       </section>
       <RoomAssistant
+        picture={picture}
+        daylight={appearance.windowView === 'daylight'}
         open={assistantOpen}
         started={assistantStarted}
         userId={userId}
@@ -138,6 +149,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         }}
       />
       <RoomSettings
+        picture={picture}
         appearance={appearance}
         open={settingsOpen}
         onChange={setAppearance}

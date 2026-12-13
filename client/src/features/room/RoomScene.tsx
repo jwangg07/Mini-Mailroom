@@ -1,19 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import RoomArtwork from './RoomArtwork'
-import type { RoomAppearance } from './roomAppearance'
-import { drawStationOutline, pointPercent, roomLayout, scenePolygon, stationOrder, stations } from './roomLayout'
+import type { RoomPicture } from './useRoomPicture'
+import { drawStationOutline, hotspots, pointPercent, roomLayout, stations } from './roomLayout'
 import type { Station } from './roomLayout'
 
 type RoomSceneProps = {
   active: Station | null
-  appearance: RoomAppearance
+  picture: RoomPicture
+  showLabels: boolean
   zoom: number
   onToggle: (station: Station) => void
   registerButton: (station: Station, button: HTMLButtonElement | null) => void
 }
 
-export default function RoomScene({ active, appearance, zoom, onToggle, registerButton }: RoomSceneProps) {
+export default function RoomScene({ active, picture, showLabels, zoom, onToggle, registerButton }: RoomSceneProps) {
   const [hover, setHover] = useState<Station | null>(null)
   const [focused, setFocused] = useState<Station | null>(null)
   const outline = useRef<HTMLCanvasElement>(null)
@@ -44,8 +45,8 @@ export default function RoomScene({ active, appearance, zoom, onToggle, register
   return (
     <div className="room-stage" ref={stage} role="group" aria-label="Mailroom furniture">
       <div className="room-stage-content" style={{ '--room-zoom': zoom } as CSSProperties}>
-        <div className="room-scene">
-          <RoomArtwork appearance={appearance} />
+        <div className="room-scene" data-labels={showLabels}>
+          <RoomArtwork picture={picture} />
           <canvas
             className="room-outlines"
             ref={outline}
@@ -53,7 +54,7 @@ export default function RoomScene({ active, appearance, zoom, onToggle, register
             height={roomLayout.pixelSize}
             aria-hidden="true"
           />
-          {stationOrder.map((station) => (
+          {hotspots.map(({ station, clipPath }) => (
             <button
               key={station}
               ref={(button) => registerButton(station, button)}
@@ -76,7 +77,7 @@ export default function RoomScene({ active, appearance, zoom, onToggle, register
               onBlur={() => setFocused(null)}
               onClick={() => onToggle(station)}
             >
-              <span className="room-hotspot" style={{ clipPath: scenePolygon(stations[station].outline) }} />
+              <span className="room-hotspot" style={{ clipPath }} />
               <span
                 className="room-furniture-label"
                 data-active={active === station}

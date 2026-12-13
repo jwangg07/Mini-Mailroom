@@ -29,7 +29,6 @@
 .room-portrait-window {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 30 / 40;
   width: 100%;
   max-width: 140px;
   margin-inline: auto;
@@ -38,11 +37,12 @@
   box-shadow: 0 0 0 3px #16132c;
 }
 
-.room-portrait-window img {
+.room-portrait-window .room-art {
   position: absolute;
-  left: -283.333%;
-  top: -232.5%;
-  width: 833.333%;
+  left: var(--portrait-left);
+  top: var(--portrait-top);
+  width: var(--portrait-size);
+  height: auto;
   max-width: none;
   image-rendering: pixelated;
   pointer-events: none;

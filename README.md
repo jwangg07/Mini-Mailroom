@@ -13,6 +13,28 @@ Open **Assistant** in your mailbox to ask about email, search Gmail, draft a
 reply, or get label suggestions. See the [assistant guide](docs/MAIL_ASSISTANT.md)
 for local setup, AWS configuration, and a signed-in smoke test.
 
+## Customize the mailroom
+
+![Default room, then the same custom palette in daylight and moonlight](docs/room-lighting.png)
+
+Open **Settings** with the gear in the top right. You can decorate the room
+without connecting Gmail. Click or tap the preview, or choose a surface, piece
+of furniture or character in the list. Pick a swatch, open the rainbow color
+picker or enter a six-digit hex color. The walls, floor, trim and window frame
+also have finishes.
+
+**Original**, **Daylight** and **Moonlit** change the light throughout the room.
+Use **Furniture labels** beside the gear to see the room unobstructed. Settings
+are saved in this browser when local storage is available.
+
+**Save room PNG** downloads a transparent 1000 × 1000 image without labels.
+Select a piece or character to download its complete silhouette separately.
+The first swatch restores just the selected color. **Reset appearance** restores
+the entire room.
+
+See the [room art guide](client/art/room/README.md) for layer exports, model
+coordinates and pixel checks.
+
 ## Run locally
 
 Requirements: Node.js 24, Python 3.11.1, and
@@ -206,6 +228,7 @@ uv run ruff format --check main.py app integrations tests
 cd client
 npm.cmd run build
 npm.cmd run lint
+npm.cmd run room:test
 ```
 
 Security scanning remains a separate maintenance task; CodeBuild runs tests, lint,

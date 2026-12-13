@@ -93,6 +93,21 @@
   padding: 0;
 }
 
+@media (max-width: 374px) {
+  .room-corner-controls {
+    gap: 4px;
+  }
+
+  .room-corner-controls .room-retro-button {
+    width: 33px;
+  }
+
+  .room-account-corner > .room-retro-button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+}
+
 .room-control-icon {
   position: relative;
   display: block;
