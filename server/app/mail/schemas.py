@@ -1,14 +1,26 @@
 """Validation for mail HTTP requests."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
 
 from app.mail.formatting import MAX_INLINE_IMAGES
 
+MailFolder = Literal["inbox", "sent", "archive", "trash", "starred", "label"]
+
 MailLabelId = Annotated[
     str, StringConstraints(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_-]+$")
 ]
+
+
+class MailSearch(BaseModel):
+    folder: MailFolder = "inbox"
+    unread: bool = False
+    label_id: MailLabelId | None = None
+    query: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)
+    ]
+    page_token: str = Field(default="", max_length=2048)
 
 
 class InlineImageRequest(BaseModel):
@@ -25,6 +37,18 @@ class InlineImageRequest(BaseModel):
 class MailLabelChange(BaseModel):
     label_id: MailLabelId
     applied: bool
+
+
+class MailReply(BaseModel):
+    to: EmailStr
+    body: str = Field(min_length=1, max_length=100_000)
+
+    @field_validator("body")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Write a reply first.")
+        return value
 
 
 class MailDraft(BaseModel):

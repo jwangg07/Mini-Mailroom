@@ -45,25 +45,33 @@ hooks own their state and requests. Only `application.py` assembles backend obje
 
 ## Load the inbox and open a message
 
-1. [`Mailbox`](../client/src/features/mail/Mailbox.tsx) coordinates
-   [`Inbox`](../client/src/features/mail/Inbox.tsx),
-   [`MessageDetail`](../client/src/features/mail/MessageDetail.tsx), and compose.
+1. [`RoomFolder`](../client/src/features/room/RoomFolder.tsx) coordinates
+   [`Inbox`](../client/src/features/mail/Inbox.tsx) and
+   [`MessageDetail`](../client/src/features/mail/MessageDetail.tsx).
+   [`Mailbox`](../client/src/features/mail/Mailbox.tsx) shares these components
+   on `/dev`. The list stays mounted while reading so going back restores
+   scroll position and focus.
 2. [`useInbox`](../client/src/features/mail/useInbox.ts) owns the current page,
-   pagination, refresh, loading, and errors. It aborts old requests when the page
-   changes or the component unmounts. The
+   refresh, loading and errors. It keeps a history of Gmail page tokens for the
+   selected folder, label, query and unread filter. Changing any of these resets
+   pagination and cancels the previous request. The
    [mail API functions](../client/src/features/mail/api.ts) call
-   `/api/mail/messages?page_token=...`.
+   `GET /api/mail/messages` for browsing and `POST /api/mail/search` for
+   searches so private queries stay out of URL logs.
 3. The [mail router](../server/app/mail/router.py) authenticates the session and
-   calls [`GmailService.inbox()`](../server/app/mail/service.py). The service loads
+   calls [`GmailService.folder()`](../server/app/mail/service.py). The service loads
    a page and fetches metadata with a bounded thread pool. The
    [formatters](../server/app/mail/formatting.py) convert payloads for display.
 4. [`GmailClient.request()`](../server/app/mail/gmail_client.py) checks granted
    scopes and asks `GmailCredentials` to load/refresh tokens. Refresh saves with a
    conditional update so it cannot overwrite a newer login or refresh. HTTP errors
    become safe messages; a rejected 401 can refresh and retry once.
-5. `Mailbox.openMessage()` aborts any previous message request before loading
+5. [`useMessageReader`](../client/src/features/mail/useMessageReader.ts) cancels
+   the previous message request before loading
    `/api/mail/messages/{id}`. The backend selects HTML and plain text from Gmail's
-   structured message, skips attachments, and limits response bytes and nesting.
+   structured message and limits response bytes and nesting. Regular attachments
+   contribute only a name and size. Inline images have separate type and size
+   limits.
    [`EmailBody`](../client/src/features/mail/EmailBody.tsx) sanitizes HTML and
    displays it in a sandboxed frame. Its image policy allows HTTPS and `data:`
    sources. Automatic loading previously left `http://` image URLs as written,
@@ -71,7 +79,12 @@ hooks own their state and requests. Only `application.py` assembles backend obje
    The preview now rewrites `http://` URLs in `<img src>` to `https://` before
    rendering. The browser requests the same resource over HTTPS without a
    referrer. If the host cannot serve the image over HTTPS, the image stays
-   unavailable.
+   unavailable. For the text view, the reader prefers the original plain part
+   and falls back to extracting text from a sanitized copy of the HTML.
+6. Stars, read status, custom labels and archiving use Gmail label changes.
+   The reader updates the list from the returned labels. It rechecks filtered
+   results when you go back. Trash and restore use Gmail's trash and untrash
+   operations. Undo applies the inverse move and reloads the current page.
 
 ## Send email
 
@@ -86,6 +99,13 @@ hooks own their state and requests. Only `application.py` assembles backend obje
    and sends it through `GmailClient`. Transport errors and server errors do not
    trigger automatic retries: delivery may already have occurred. Check Sent in
    Gmail before manually retrying an uncertain result.
+4. [`ReplyBox`](../client/src/features/mail/ReplyBox.tsx) keeps pending sends
+   and drafts in memory per account and message. It posts only the displayed
+   recipient and body to `/api/mail/messages/{id}/reply`. The server reloads
+   metadata in the signed-in mailbox and verifies the address against Reply-To
+   or From for received mail, or To for sent mail. It builds the subject,
+   In-Reply-To, References and Gmail thread ID from the original message.
+   Missing threading information or ambiguous recipients disable quick reply.
 
 ## Paths, storage, and Docker
 

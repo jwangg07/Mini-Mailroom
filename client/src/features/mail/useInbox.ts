@@ -1,32 +1,35 @@
 import { useEffect, useState } from 'react'
+import { HttpError } from '../../lib/http'
 import { getInbox } from './api'
 import type { InboxPage, MailFolder } from './types'
 
 const emptyPage: InboxPage = { messages: [], nextPageToken: null }
 
-export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?: string) {
-  const scope = `${folder}:${labelId ?? ''}:${unread}`
-  const [result, setResult] = useState({ scope, page: emptyPage })
-  const page = result.scope === scope ? result.page : emptyPage
-  const [pageToken, setPageToken] = useState('')
+export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?: string, search = '') {
+  const scope = JSON.stringify([folder, labelId, unread, search])
+  const [history, setHistory] = useState({ scope, tokens: [''] })
+  // Gmail supplies only a next-page token. Keep the return path in memory
+  // for this exact filter, never pass a token to a different search.
+  if (history.scope !== scope) setHistory({ scope, tokens: [''] })
+  const { tokens } = history
+  const pageToken = tokens.at(-1) ?? ''
+  const [result, setResult] = useState({ scope, pageToken, page: emptyPage })
+  const page = result.scope === scope && result.pageToken === pageToken ? result.page : emptyPage
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<Error | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-
     async function loadInbox() {
       setLoading(true)
-      setError('')
+      setFailure(null)
       try {
-        const result = await getInbox(pageToken, controller.signal, folder, unread, labelId)
-        if (!controller.signal.aborted) setResult({ scope, page: result })
+        const data = await getInbox(pageToken, controller.signal, folder, unread, labelId, search)
+        if (!controller.signal.aborted) setResult({ scope, pageToken, page: data })
       } catch (reason) {
         if (!controller.signal.aborted) {
-          setError(
-            reason instanceof Error ? reason.message : 'Could not load messages.',
-          )
+          setFailure(reason instanceof Error ? reason : new Error('Could not load messages.'))
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false)
@@ -34,37 +37,51 @@ export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?:
     }
 
     void loadInbox()
-    // Paging, refresh, and unmount must not let an older response replace this page.
     return () => controller.abort()
-  }, [folder, unread, labelId, pageToken, reload, scope])
+  }, [folder, unread, labelId, search, pageToken, reload, scope])
+
+  function reloadPage() {
+    setReload(value => value + 1)
+  }
 
   function refreshInbox() {
-    setPageToken('')
-    setReload((value) => value + 1)
+    setHistory({ scope, tokens: [''] })
+    reloadPage()
   }
 
   function removeMessage(id: string) {
-    setResult((current) => ({
+    setResult(current => ({
+      ...current,
+      page: { ...current.page, messages: current.page.messages.filter(message => message.id !== id) },
+    }))
+    if (page.messages.length === 1 && pageToken && !page.nextPageToken) showNewerMessages()
+    else reloadPage()
+  }
+
+  function syncLabels(id: string, labelIds: string[]) {
+    setResult(current => ({
       ...current,
       page: {
         ...current.page,
-        messages: current.page.messages.filter((message) => message.id !== id),
+        messages: current.page.messages.map(message => message.id === id
+          ? { ...message, unread: labelIds.includes('UNREAD'), starred: labelIds.includes('STARRED') }
+          : message),
       },
     }))
-    setReload((value) => value + 1)
   }
 
   function showOlderMessages() {
-    if (page.nextPageToken) setPageToken(page.nextPageToken)
+    if (page.nextPageToken) setHistory({ scope, tokens: [...tokens, page.nextPageToken] })
+  }
+
+  function showNewerMessages() {
+    if (tokens.length > 1) setHistory({ scope, tokens: tokens.slice(0, -1) })
   }
 
   return {
-    page,
-    pageToken,
-    loading,
-    error,
-    refreshInbox,
-    removeMessage,
-    showOlderMessages,
+    page, pageToken, pageNumber: tokens.length, loading, refreshInbox,
+    error: failure?.message ?? '',
+    status: failure instanceof HttpError ? failure.status : undefined,
+    reloadPage, removeMessage, syncLabels, showOlderMessages, showNewerMessages,
   }
 }

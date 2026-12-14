@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --test",
     "room:export": "node art/room/export.mjs",
     "room:test": "node --test art/room/room.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
-    "dompurify": "^3.4.18",
+    "dompurify": "^3.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0"

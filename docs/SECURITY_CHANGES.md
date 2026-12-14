@@ -96,7 +96,9 @@ source, 30 mailbox reads per minute per user, 5 sends per minute per user, and
 10 sign-out attempts per minute per user. Excess requests receive HTTP 429.
 Local storage prunes expired entries and has capacity caps.
 
-Mail uses structured content, skips attachments/HTML, and limits complexity.
+Mail limits message size and nesting. Regular attachments expose only names
+and sizes. HTML previews use sanitization, a script-free sandbox and a
+restrictive content policy. Inline images have separate size and type limits.
 Inbox pages contain at most 20 messages with five workers. Google responses are
 capped at 2 MiB; incoming POST bodies at 512 KiB. Large mail can be opened in Gmail.
 

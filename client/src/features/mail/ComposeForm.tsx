@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { FormEvent, Ref } from 'react'
-import { sendMail } from './api'
+import { MailIcon } from './MailIcon'
+import { sendFailure, sendMail } from './api'
 import type { MailDraft } from './types'
 
 export type ComposeFormHandle = { loadDraft: (draft: MailDraft) => boolean }
@@ -39,6 +40,12 @@ export default function ComposeForm({ open, onClose, ref }: {
     },
   }), [draft, open])
 
+  function edit(field: keyof MailDraft, value: string) {
+    setDraft({ ...draft, [field]: value })
+    setNotice('')
+    setError('')
+  }
+
   async function sendDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (sendingRequest.current) return
@@ -51,11 +58,7 @@ export default function ComposeForm({ open, onClose, ref }: {
       setDraft({ to: '', subject: '', body: '' })
       setNotice('Message sent.')
     } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Send result unknown. Check Sent in Gmail before sending again.',
-      )
+      setError(sendFailure(reason))
     } finally {
       sendingRequest.current = false
       setSending(false)
@@ -74,38 +77,49 @@ export default function ComposeForm({ open, onClose, ref }: {
           id="recipient"
           ref={recipient}
           type="email"
+          placeholder="Recipient email"
           required
           value={draft.to}
-          onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+          onChange={event => edit('to', event.target.value)}
         />
         <label htmlFor="subject">Subject</label>
         <input
           id="subject"
           maxLength={998}
+          placeholder="Add a subject"
           value={draft.subject}
-          onChange={(event) =>
-            setDraft({ ...draft, subject: event.target.value })
-          }
+          onChange={event => edit('subject', event.target.value)}
         />
         <label htmlFor="body">Message</label>
         <textarea
           id="body"
           required
           rows={8}
+          placeholder="Write your message…"
           maxLength={100000}
           value={draft.body}
-          onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+          onChange={event => edit('body', event.target.value)}
         />
-        <button className="google-button" type="submit">
-          {sending ? 'Sending...' : 'Send email'}
-        </button>
+        <div className="composer-actions">
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="letter-button" type="submit">
+            <MailIcon name="sent" />{sending ? 'Sending…' : 'Send email'}
+          </button>
+          {notice && <span className="sent-notice" role="status"><MailIcon name="check" />{notice}</span>}
+          {(draft.to || draft.subject || draft.body) && (
+            <button type="button" className="mail-tool trash-tool" aria-label="Discard draft" title="Discard draft"
+              onClick={() => {
+                if (!window.confirm('Discard this message?')) return
+                setDraft({ to: '', subject: '', body: '' })
+                setError('')
+                setNotice('')
+                recipient.current?.focus()
+              }}>
+              <MailIcon name="trash" />
+            </button>
+          )}
+        </div>
       </fieldset>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
     </form>
   )
 }

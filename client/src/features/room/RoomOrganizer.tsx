@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { MailIcon } from '../mail/MailIcon'
 import { getLabels } from '../mail/api'
 import type { MailFolder, MailLabel } from '../mail/types'
+import MailHeading from './MailHeading'
 import RoomFolder from './RoomFolder'
 
 const folders = [
   { folder: 'inbox', title: 'Inbox' },
+  { folder: 'starred', title: 'Starred' },
   { folder: 'sent', title: 'Sent' },
   { folder: 'archive', title: 'Archive' },
   { folder: 'trash', title: 'Trash' },
@@ -14,12 +18,11 @@ type Destination =
   | { folder: Exclude<MailFolder, 'label'>; title: string; labelId?: undefined }
   | { folder: 'label'; title: string; labelId: string }
 
-export default function RoomOrganizer() {
+export default function RoomOrganizer({ panelActions }: { panelActions: ReactNode }) {
   const [destination, setDestination] = useState<Destination | null>(null)
   const [labels, setLabels] = useState<MailLabel[] | null>(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const folderHeading = useRef<HTMLHeadingElement>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
@@ -37,8 +40,7 @@ export default function RoomOrganizer() {
   }, [reload])
 
   useEffect(() => {
-    if (destination) folderHeading.current?.focus({ preventScroll: true })
-    else if (opener.current) opener.current.focus({ preventScroll: true })
+    if (!destination) opener.current?.focus({ preventScroll: true })
   }, [destination])
 
   function open(next: Destination, from: HTMLButtonElement) {
@@ -48,13 +50,15 @@ export default function RoomOrganizer() {
 
   return (
     <>
+      {!destination && <MailHeading title="Organizer">{panelActions}</MailHeading>}
       <div className="room-panel-scroll room-organizer" hidden={destination !== null}>
         <h2>Folders</h2>
-        <ul className="room-organizer-list">
+        <ul className="room-organizer-list folder-index">
           {folders.map((folder) => (
             <li key={folder.folder}>
               <button type="button" onClick={(event) => open(folder, event.currentTarget)}>
-                {folder.title}<span aria-hidden="true">›</span>
+                <MailIcon name={folder.folder === 'starred' ? 'star' : folder.folder} />
+                {folder.title}<MailIcon name="next" />
               </button>
             </li>
           ))}
@@ -87,7 +91,7 @@ export default function RoomOrganizer() {
                       event.currentTarget,
                     )}
                   >
-                    {label.name}<span aria-hidden="true">›</span>
+                    <MailIcon name="label" />{label.name}<MailIcon name="next" />
                   </button>
                 </li>
               ))}
@@ -95,19 +99,7 @@ export default function RoomOrganizer() {
           )}
       </div>
       {destination && (
-        <>
-          <div className="room-organizer-crumb">
-            <button
-              className="secondary"
-              type="button"
-              onClick={() => setDestination(null)}
-            >
-              ‹ All folders
-            </button>
-            <h2 tabIndex={-1} ref={folderHeading}>{destination.title}</h2>
-          </div>
-          <RoomFolder {...destination} />
-        </>
+        <RoomFolder {...destination} panelActions={panelActions} onFolders={() => setDestination(null)} />
       )}
     </>
   )

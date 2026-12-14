@@ -9,8 +9,16 @@ from app.auth.rate_limit import limit_requests
 from app.auth.security import require_origin, require_user
 from app.auth.store import AuthStore
 from app.config import Settings
-from app.mail.schemas import InlineImageRequest, MailDraft, MailLabelChange, MailLabelId
-from app.mail.service import GmailService, MailFolder
+from app.mail.schemas import (
+    InlineImageRequest,
+    MailDraft,
+    MailFolder,
+    MailLabelChange,
+    MailLabelId,
+    MailReply,
+    MailSearch,
+)
+from app.mail.service import GmailService
 
 
 def validate_message_id(message_id: str) -> None:
@@ -40,6 +48,16 @@ def create_mail_router(
         return mail_service().folder(
             user["id"], folder, page_token, unread=unread, label_id=label_id
         )
+
+    @router.post("/api/mail/search")
+    def search(request: Request, search: MailSearch):
+        # Keep potentially sensitive search terms out of paths and access logs.
+        require_origin(request, settings)
+        user = require_user(request, store, settings)
+        if (search.folder == "label") != (search.label_id is not None):
+            raise HTTPException(422, "A label ID is required only for the label folder")
+        limit_requests(store, "mail", user["id"], settings.mail_requests_per_minute)
+        return mail_service().folder(user["id"], **search.model_dump())
 
     @router.get("/api/mail/messages/{message_id}")
     def read_message(request: Request, message_id: str):
@@ -81,6 +99,24 @@ def create_mail_router(
         limit_requests(store, "mail", user["id"], settings.mail_requests_per_minute)
         validate_message_id(message_id)
         return mail_service().trash(user["id"], message_id)
+
+    @router.post("/api/mail/messages/{message_id}/restore")
+    def restore(request: Request, message_id: str):
+        require_origin(request, settings)
+        user = require_user(request, store, settings)
+        limit_requests(store, "mail", user["id"], settings.mail_requests_per_minute)
+        validate_message_id(message_id)
+        return mail_service().restore(user["id"], message_id)
+
+    @router.post("/api/mail/messages/{message_id}/reply")
+    def reply(request: Request, message_id: str, reply: MailReply):
+        require_origin(request, settings)
+        user = require_user(request, store, settings)
+        limit_requests(store, "send", user["id"], settings.send_requests_per_minute)
+        validate_message_id(message_id)
+        return mail_service().reply(
+            user["id"], user["email"], message_id, str(reply.to), reply.body
+        )
 
     @router.post("/api/mail/send")
     def send_mail(request: Request, mail: MailDraft):

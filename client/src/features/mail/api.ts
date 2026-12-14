@@ -1,4 +1,4 @@
-import { requestJson } from '../../lib/http'
+import { HttpError, requestJson } from '../../lib/http'
 import type {
   AssistantExchange,
   AssistantReply,
@@ -17,7 +17,13 @@ export function getInbox(
   folder: MailFolder = 'inbox',
   unread = false,
   labelId?: string,
+  search = '',
 ): Promise<InboxPage> {
+  if (search) {
+    return postMail('/api/mail/search', {
+      folder, unread, query: search, label_id: labelId, page_token: pageToken,
+    }, signal)
+  }
   const query = new URLSearchParams({ page_token: pageToken })
   if (folder !== 'inbox') query.set('folder', folder)
   if (unread) query.set('unread', 'true')
@@ -79,8 +85,22 @@ export async function trashMessage(id: string): Promise<void> {
   await postMail(`/api/mail/messages/${encodeURIComponent(id)}/trash`)
 }
 
+export function restoreMessage(id: string) {
+  return postMail<{ id: string, labelIds: string[] }>(`/api/mail/messages/${encodeURIComponent(id)}/restore`)
+}
+
+// A failed transport can mean that only the receipt was lost. Never
+// automatically retry a send, or discard the draft in that case.
+export function sendFailure(reason: unknown) {
+  return reason instanceof HttpError && reason.status < 500
+    ? reason.message : 'Delivery uncertain. Check Sent in Gmail before trying again.'
+}
+
+export function sendReply(id: string, to: string, body: string) {
+  return postMail<{ id: string }>(`/api/mail/messages/${encodeURIComponent(id)}/reply`, { to, body })
+}
+
 export async function sendMail(draft: MailDraft): Promise<void> {
-  // Never retry a send automatically: a lost response can still mean delivery.
   await postMail('/api/mail/send', draft)
 }
 

@@ -4,6 +4,7 @@ import ComposeForm from './ComposeForm'
 import type { ComposeFormHandle } from './ComposeForm'
 import Inbox from './Inbox'
 import MessageDetail from './MessageDetail'
+import { ReplyProvider } from './ReplyBox'
 import { useInbox } from './useInbox'
 import { useMessageReader } from './useMessageReader'
 import './mail.css'
@@ -18,10 +19,11 @@ export default function Mailbox() {
   const assistantButton = useRef<HTMLButtonElement>(null)
   const readingPane = useRef<HTMLElement>(null)
   const {
-    selected, labels, labelsError, openingId, updating, error,
+    selected, labels, labelsError, retryLabels, openingId, updating, error,
     openMessage, closeMessage, updateMessage, applyLabelUpdates,
   } = useMessageReader({
     onRemove: inbox.removeMessage,
+    onLabels: inbox.syncLabels,
     onClose: () => requestAnimationFrame(() => inboxButton.current?.focus()),
   })
 
@@ -65,32 +67,35 @@ export default function Mailbox() {
         </button>
         <a href="/auth/google/login?reconnect=true&return_to_dev=true">Reconnect Gmail</a>
       </nav>
-      <section className="inbox-pane" aria-label="Inbox messages">
-        <Inbox
-          {...inbox}
-          activeId={selectedId ?? openingId ?? undefined}
-          updating={updating}
-          onOpenMessage={openMessage}
-        />
-      </section>
-      <section className={error ? 'reading-pane has-error' : 'reading-pane'} aria-label="Reading pane" tabIndex={-1} ref={readingPane}>
-        {error && <p className="error" role="alert">{error}</p>}
-        {openingId && <p className="reading-status" role="status">Opening message…</p>}
-        {selected ? (
-          <MessageDetail
-            key={selected.id}
-            message={selected}
-            labels={labels}
-            labelsError={labelsError}
+      <ReplyProvider>
+        <section className="inbox-pane" aria-label="Inbox messages">
+          <Inbox
+            {...inbox}
+            activeId={selectedId ?? openingId ?? undefined}
             updating={updating}
-            onClose={closeMessage}
-            onTrash={() => void updateMessage('trash')}
-            onLabelChange={(id, applied) => void updateMessage({ id, applied })}
+            onOpenMessage={openMessage}
           />
-        ) : !openingId && !error && (
-          <p className="reading-status">Select an email to read it.</p>
-        )}
-      </section>
+        </section>
+        <section className={error ? 'reading-pane has-error' : 'reading-pane'} aria-label="Reading pane" tabIndex={-1} ref={readingPane}>
+          {error && <p className="error" role="alert">{error}</p>}
+          {openingId && <p className="reading-status" role="status">Opening message…</p>}
+          {selected ? (
+            <MessageDetail
+              key={selected.id}
+              message={selected}
+              labels={labels}
+              labelsError={labelsError}
+              onRetryLabels={retryLabels}
+              updating={updating}
+              onClose={closeMessage}
+              onMove={action => void updateMessage(action)}
+              onLabelChange={(id, applied) => void updateMessage({ id, applied })}
+            />
+          ) : !openingId && !error && (
+            <p className="reading-status">Select an email to read it.</p>
+          )}
+        </section>
+      </ReplyProvider>
       <AssistantChat
         open={assistantOpen}
         selected={selected}

@@ -1,23 +1,32 @@
-export type MailFolder = 'inbox' | 'sent' | 'archive' | 'trash' | 'label'
+export type MailFolder = 'inbox' | 'sent' | 'archive' | 'trash' | 'starred' | 'label'
 
 export type MailSummary = {
   id: string
+  threadId?: string | null
   from: string
   to?: string
   subject: string
   date: string
   snippet: string
   unread: boolean
+  starred: boolean
 }
 
 export type MailMessage = {
   id: string
   from: string
   subject: string
+  to: string
+  cc: string
+  date: string
+  threadId: string | null
+  replyTo: string | null
   body: string
+  hasPlainText: boolean
   html: string | null
   labelIds: string[]
   inlineImages: Record<string, InlineImage>
+  attachments: { name: string, size: number | null }[]
 }
 
 type InlineImage = {

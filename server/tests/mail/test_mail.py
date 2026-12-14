@@ -354,6 +354,7 @@ def test_message_includes_cid_images_with_data_or_attachment_reference(setup):
 
     message = service.message("alice", "abc")
 
+    assert message["attachments"] == [{"name": "ordinary-attachment.png", "size": 200}]
     assert message["inlineImages"] == {
         "logo": {"mimeType": "image/png", "data": "YWJj"},
         "photo": {"mimeType": "image/jpeg", "attachmentId": "photo-id"},
@@ -624,3 +625,310 @@ def test_lambda_requires_kms(monkeypatch):
                 cookie_secure=True,
             )
         )
+
+
+@pytest.fixture
+def mail_client(setup, monkeypatch):
+    store, vault, _, gmail = setup
+    store.save_session(
+        "session",
+        Session({"id": "alice", "email": "alice@example.com"}, int(time.time()) + 600),
+    )
+    monkeypatch.setattr("app.application.CredentialVault", lambda *_: vault)
+    with TestClient(create_app(Settings(_env_file=None), store=store)) as client:
+        client.cookies.set(SESSION_COOKIE, "session")
+        client.headers["X-Mailroom-Request"] = "1"
+        yield client, gmail
+
+
+@pytest.mark.parametrize(
+    "path,payload",
+    [
+        ("search", {"query": "quiet morning"}),
+        ("messages/abc/restore", None),
+        ("messages/abc/reply", {"to": "friend@example.com", "body": "Hello"}),
+    ],
+)
+def test_reader_operations_require_origin_and_session(mail_client, path, payload):
+    client, gmail = mail_client
+    route = f"/api/mail/{path}"
+    assert (
+        client.post(
+            route, json=payload, headers={"Origin": "https://untrusted.example"}
+        ).status_code
+        == 403
+    )
+    del client.headers["X-Mailroom-Request"]
+    assert client.post(route, json=payload).status_code == 403
+    client.cookies.clear()
+    assert (
+        client.post(
+            route, json=payload, headers={"X-Mailroom-Request": "1"}
+        ).status_code
+        == 401
+    )
+    gmail.request.assert_not_called()
+
+
+def test_reader_shows_only_attachment_names_and_sizes(mail_client):
+    client, gmail = mail_client
+    gmail.request.return_value = provider_response(
+        {
+            "id": "abc",
+            "payload": {
+                "parts": [
+                    {
+                        "mimeType": "text/plain",
+                        "filename": "report\u202e.txt",
+                        "body": {"data": "U2VjcmV0", "size": 6},
+                    },
+                    {
+                        "mimeType": "image/png",
+                        "filename": "ticket.png",
+                        "headers": [
+                            {"name": "Content-ID", "value": "<file>"},
+                            {"name": "Content-Disposition", "value": "ATTACHMENT"},
+                        ],
+                        "body": {"size": 2300, "attachmentId": "private-id"},
+                    },
+                    {
+                        "mimeType": "application/pdf",
+                        "filename": "travel.pdf",
+                        "headers": [{"name": "Content-ID", "value": "<report>"}],
+                        "body": {"size": 2048, "attachmentId": "private-id"},
+                    },
+                    {
+                        "mimeType": "message/rfc822",
+                        "parts": [
+                            {"mimeType": "text/plain", "body": {"data": "U2VjcmV0"}}
+                        ],
+                    },
+                    {"mimeType": "text/html", "body": {"data": "SGVsbG8="}},
+                ]
+            },
+        }
+    )
+    response = client.get("/api/mail/messages/abc")
+    message = response.json()
+    assert message["attachments"] == [
+        {"name": "report.txt", "size": 6},
+        {"name": "ticket.png", "size": 2300},
+        {"name": "travel.pdf", "size": 2048},
+        {"name": "Attachment", "size": None},
+    ]
+    assert message["html"] == "Hello" and not message["hasPlainText"]
+    assert message["inlineImages"] == {}
+    for private in ("private-id", "Secret", "U2VjcmV0"):
+        assert private not in response.text
+    gmail.request.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "args, filters",
+    [
+        ({"folder": "inbox"}, {"labelIds": "INBOX", "q": "cafe OR tea"}),
+        ({"folder": "starred"}, {"labelIds": "STARRED", "q": "cafe OR tea"}),
+        (
+            {"folder": "trash"},
+            {"labelIds": "TRASH", "includeSpamTrash": "true", "q": "cafe OR tea"},
+        ),
+        (
+            {"folder": "label", "label_id": "Label_7", "unread": True},
+            {"labelIds": "Label_7", "q": "is:unread (cafe OR tea)"},
+        ),
+        (
+            {"folder": "archive", "unread": True},
+            {"q": "-in:inbox -in:sent -in:drafts -in:chats is:unread (cafe OR tea)"},
+        ),
+    ],
+)
+def test_search_preserves_filters_and_pagination(mail_client, args, filters):
+    client, gmail = mail_client
+    gmail.request.side_effect = [
+        provider_response({"messages": [{"id": "abc"}], "nextPageToken": "next"}),
+        provider_response({"id": "abc", "labelIds": ["STARRED", "UNREAD"]}),
+    ]
+    response = client.post(
+        "/api/mail/search",
+        json={**args, "query": "  cafe OR tea ", "page_token": "page2"},
+    )
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json()["messages"][0]["starred"]
+    assert response.json()["nextPageToken"] == "next"
+    first, second = gmail.request.call_args_list
+    assert first.kwargs["params"] == {**filters, "pageToken": "page2", "maxResults": 20}
+    assert second.kwargs["params"]["format"] == "metadata"
+
+
+def test_search_rejects_invalid_filters_before_gmail(mail_client):
+    client, gmail = mail_client
+    for extra in [
+        {"query": "   "},
+        {"query": "x" * 513},
+        {"label_id": "Label_7"},
+        {"folder": "label"},
+        {"folder": "label", "label_id": "invalid id"},
+        {"page_token": "x" * 2049},
+    ]:
+        assert (
+            client.post("/api/mail/search", json={"query": "tea", **extra}).status_code
+            == 422
+        )
+    gmail.request.assert_not_called()
+
+
+def test_starred_folder_and_restore_from_trash(mail_client):
+    client, gmail = mail_client
+    gmail.request.side_effect = [
+        provider_response({}),
+        provider_response({"id": "abc", "labelIds": ["INBOX", "STARRED"]}),
+    ]
+    assert client.get("/api/mail/messages?folder=starred").status_code == 200
+    result = client.post("/api/mail/messages/abc/restore")
+    assert result.json() == {"id": "abc", "labelIds": ["INBOX", "STARRED"]}
+    starred, restore = gmail.request.call_args_list
+    assert starred.kwargs["params"]["labelIds"] == "STARRED"
+    assert restore.args[0] == "POST" and restore.args[1].endswith(
+        "/messages/abc/untrash"
+    )
+
+
+def parent_mail(**overrides):
+    headers = {
+        "From": "Maya Chen <maya@example.com>",
+        "To": "Alex <alex@example.com>",
+        "Cc": "Cam <cam@example.com>",
+        "Subject": "Weekend plans",
+        "Message-ID": "<original+id@example.com>",
+        "References": "<earlier@example.com>",
+        **overrides,
+    }
+    return {
+        "id": "abc",
+        "threadId": "1abc",
+        "labelIds": ["INBOX"],
+        "payload": {"headers": [{"name": k, "value": v} for k, v in headers.items()]},
+    }
+
+
+@pytest.mark.parametrize(
+    "sent,override,to,subject",
+    [
+        (False, {}, "maya@example.com", "Re: Weekend plans"),
+        (
+            False,
+            {"Reply-To": "Office <office@example.com>", "Subject": "Re: Caffè"},
+            "office@example.com",
+            "Re: Caffè",
+        ),
+        (True, {}, "alex@example.com", "Re: Weekend plans"),
+    ],
+)
+def test_threaded_reply_uses_reviewed_recipient_and_gmail_headers(
+    mail_client, sent, override, to, subject
+):
+    client, gmail = mail_client
+    original = parent_mail(**override)
+    if sent:
+        original["labelIds"] = ["SENT"]
+    gmail.request.side_effect = [
+        provider_response(original),
+        provider_response(original),
+        provider_response({"id": "reply", "threadId": "1abc"}),
+    ]
+    displayed = client.get("/api/mail/messages/abc").json()
+    assert displayed["replyTo"] == to
+    assert displayed["to"] == "Alex <alex@example.com>"
+    assert displayed["cc"] == "Cam <cam@example.com>"
+    response = client.post(
+        "/api/mail/messages/abc/reply",
+        json={
+            "to": to,
+            "body": "Let’s take the train.",
+            "subject": "Ignored",
+            "threadId": "fake",
+        },
+    )
+    assert response.status_code == 200
+    _, check, submission = gmail.request.call_args_list
+    assert check.args[0] == "GET" and check.args[1].endswith("/messages/abc")
+    assert check.kwargs["params"]["format"] == "metadata"
+    assert submission.args[0] == "POST" and submission.args[1].endswith(
+        "/messages/send"
+    )
+    payload = submission.kwargs["json"]
+    assert payload["threadId"] == "1abc"
+    mail = BytesParser(policy=policy.default).parsebytes(
+        base64.urlsafe_b64decode(payload["raw"])
+    )
+    assert mail["Subject"] == subject
+    assert mail["To"] == to and mail["From"] == "alice@example.com"
+    assert not mail["Bcc"] and not mail["Cc"]
+    assert mail["In-Reply-To"] == "<original+id@example.com>"
+    assert mail["References"] == "<earlier@example.com> <original+id@example.com>"
+    assert mail.get_content().strip() == "Let’s take the train."
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"Message-ID": ""},
+        {"Message-ID": "<x@y>\r\nCc: other@example.com"},
+        {"Subject": "Hey\nBcc: other@example.com"},
+        {"Reply-To": "new@example.com"},
+        {"Reply-To": "a@example.com, b@example.com"},
+        {"From": "not an address"},
+    ],
+)
+def test_unsafe_or_changed_reply_never_submits(mail_client, override):
+    client, gmail = mail_client
+    gmail.request.return_value = provider_response(parent_mail(**override))
+    result = client.post(
+        "/api/mail/messages/abc/reply", json={"to": "maya@example.com", "body": "hello"}
+    )
+    assert result.status_code == 409
+    assert gmail.request.call_count == 1
+    assert gmail.request.call_args.args[0] == "GET"
+
+
+@pytest.mark.parametrize("header", ["From", "Message-ID", "Subject"])
+def test_ambiguous_headers_disable_quick_reply_but_preserve_reader(mail_client, header):
+    client, gmail = mail_client
+    original = parent_mail()
+    original["payload"]["headers"].append(
+        {"name": header, "value": "another@example.com"}
+    )
+    gmail.request.return_value = provider_response(original)
+    message = client.get("/api/mail/messages/abc").json()
+    assert message["id"] == "abc" and message["replyTo"] is None
+    result = client.post(
+        "/api/mail/messages/abc/reply", json={"to": "maya@example.com", "body": "hello"}
+    )
+    assert result.status_code == 409
+    assert all(call.args[0] == "GET" for call in gmail.request.call_args_list)
+
+
+def test_reply_transport_timeout_never_sends_a_second_copy(mail_client):
+    client, gmail = mail_client
+    gmail.request.side_effect = [provider_response(parent_mail()), requests.Timeout()]
+    result = client.post(
+        "/api/mail/messages/abc/reply", json={"to": "maya@example.com", "body": "hello"}
+    )
+    assert result.status_code == 503
+    assert "Check Sent" in result.json()["detail"]
+    assert [call.args[0] for call in gmail.request.call_args_list] == ["GET", "POST"]
+
+
+def test_blank_reply_and_invalid_message_ids_never_reach_gmail(mail_client):
+    client, gmail = mail_client
+    blank = {"to": "maya@example.com", "body": " \n"}
+    assert client.post("/api/mail/messages/abc/reply", json=blank).status_code == 422
+    assert (
+        client.post(
+            "/api/mail/messages/abc!/reply", json={**blank, "body": "hello"}
+        ).status_code
+        == 400
+    )
+    assert client.post("/api/mail/messages/abc!/restore").status_code == 400
+    gmail.request.assert_not_called()

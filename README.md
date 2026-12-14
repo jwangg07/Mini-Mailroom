@@ -1,8 +1,7 @@
 # Mini-Mailroom
 
-A Gmail client growing into a cozy pixel-art mailroom. Sign in with Google,
-browse and paginate your inbox, read and send email, apply labels, and move
-messages to Trash.
+A cozy pixel-art Gmail client. Open the inbox shelf to read a letter, the
+desk to write one, or the filing cabinet to organize your mail.
 
 See the [security guide](docs/SECURITY_CHANGES.md) for the changes and rollout steps.
 
@@ -12,6 +11,28 @@ loading, and sending from the screen through the backend.
 Open **Assistant** in your mailbox to ask about email, search Gmail, draft a
 reply, or get label suggestions. See the [assistant guide](docs/MAIL_ASSISTANT.md)
 for local setup, AWS configuration, and a signed-in smoke test.
+
+## Read and organize mail
+
+<img src="docs/mail-inbox.png" width="48%" alt="Inbox with sender stamps, unread dots, stars, dates and search" /> <img src="docs/mail-reader.png" width="48%" alt="Open letter with a compact toolbar, labels and Reply" />
+
+- **Inbox** shows recent mail. Type a name, phrase or Gmail query such as
+  `from:maya@example.com` in the search field and press Enter. Search stays
+  within the current folder and works with the Unread filter.
+- **Organizer** opens Starred, Archive, other folders and your Gmail labels.
+  The star beside a message works without opening it.
+- **Reading** keeps mail unread until you mark it read. Select the recipient
+  line to check full addresses. Hover over an action for its name. Use the
+  arrows at the bottom to read through the current page. Escape goes back
+  one level. On desktop, expand the panel to give a wide email more room.
+- **HTML mail** has a plain-text view. Expand the paperclip to see file names
+  and sizes, then open Gmail to view the files.
+- **Reply** shows the recipient before sending into the original conversation.
+  For multiple or ambiguous reply destinations, use **Open in Gmail**. Compose
+  and reply drafts stay in memory while you switch stations. Reloading the
+  page or signing out clears them.
+- **Undo** reverses the last move while the notice is visible. Open **Trash**
+  to restore a message later.
 
 ## Customize the mailroom
 
@@ -228,7 +249,7 @@ uv run ruff format --check main.py app integrations tests
 cd client
 npm.cmd run build
 npm.cmd run lint
-npm.cmd run room:test
+npm.cmd test
 ```
 
 Security scanning remains a separate maintenance task; CodeBuild runs tests, lint,

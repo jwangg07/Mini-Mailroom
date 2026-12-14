@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeLabel, getLabels, getMessage, trashMessage } from './api'
+import { changeLabel, getLabels, getMessage, restoreMessage, trashMessage } from './api'
 import type { MailLabel, MailMessage, MessageLabelUpdate } from './types'
 
+export type MoveAction = 'trash' | 'archive' | 'inbox' | 'restore'
+
 type ReaderOptions = {
-  onRemove?: (id: string) => void
+  onRemove?: (id: string, action: MoveAction) => void
+  onLabels?: (id: string, labelIds: string[]) => void
   onClose?: () => void
   loadLabels?: boolean
 }
 
-export function useMessageReader({ onRemove, onClose, loadLabels = true }: ReaderOptions = {}) {
+export function useMessageReader({ onRemove, onLabels, onClose, loadLabels = true }: ReaderOptions = {}) {
   const [selected, setSelected] = useState<MailMessage | null>(null)
   const [labels, setLabels] = useState<MailLabel[] | null>(null)
   const [labelsError, setLabelsError] = useState('')
@@ -20,7 +23,7 @@ export function useMessageReader({ onRemove, onClose, loadLabels = true }: Reade
 
   useEffect(() => () => activeMessage.current?.abort(), [])
 
-  const needsLabels = loadLabels && selected !== null && labels === null
+  const needsLabels = loadLabels && selected !== null && labels === null && !labelsError
   useEffect(() => {
     if (!needsLabels) return
     const controller = new AbortController()
@@ -48,6 +51,7 @@ export function useMessageReader({ onRemove, onClose, loadLabels = true }: Reade
     const controller = new AbortController()
     activeMessage.current = controller
     setOpeningId(id)
+    setLabelsError('')
     setSelected(null)
     setError('')
     try {
@@ -72,7 +76,7 @@ export function useMessageReader({ onRemove, onClose, loadLabels = true }: Reade
   }
 
   async function updateMessage(
-    action: 'trash' | 'archive' | { id: string; applied: boolean },
+    action: MoveAction | { id: string; applied: boolean },
     reportError: (message: string) => void = setError,
   ) {
     if (!selected || updatePending.current) {
@@ -83,20 +87,19 @@ export function useMessageReader({ onRemove, onClose, loadLabels = true }: Reade
     setUpdating(true)
     setError('')
     try {
-      if (action === 'trash') {
-        await trashMessage(selected.id)
+      if (typeof action === 'string') {
+        if (action === 'trash') await trashMessage(selected.id)
+        else if (action === 'restore') await restoreMessage(selected.id)
+        else await changeLabel(selected.id, 'INBOX', action === 'inbox')
         closeMessage()
-        onRemove?.(selected.id)
-      } else if (action === 'archive') {
-        await changeLabel(selected.id, 'INBOX', false)
-        closeMessage()
-        onRemove?.(selected.id)
+        onRemove?.(selected.id, action)
       } else {
         const { labelIds } = await changeLabel(
           selected.id,
           action.id,
           action.applied,
         )
+        onLabels?.(selected.id, labelIds)
         setSelected((current) => current?.id === selected.id ? { ...current, labelIds } : current)
       }
       return true
@@ -123,5 +126,6 @@ export function useMessageReader({ onRemove, onClose, loadLabels = true }: Reade
   return {
     selected, labels, labelsError, openingId, updating, error,
     openMessage, closeMessage, updateMessage, applyLabelUpdates,
+    retryLabels: () => setLabelsError(''),
   }
 }

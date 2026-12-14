@@ -1,7 +1,6 @@
 """Gmail mailbox operations."""
 
 from concurrent.futures import ThreadPoolExecutor
-from typing import Literal
 from urllib.parse import quote
 
 from fastapi import HTTPException
@@ -12,10 +11,10 @@ from app.mail.formatting import (
     encode_draft,
     mail_message,
     mail_summary,
+    reply_context,
 )
 from app.mail.gmail_client import GmailClient
-
-MailFolder = Literal["inbox", "sent", "archive", "trash", "label"]
+from app.mail.schemas import MailFolder
 
 
 class GmailService:
@@ -35,8 +34,9 @@ class GmailService:
         *,
         unread: bool,
         label_id: str | None = None,
+        query: str = "",
     ) -> dict:
-        if folder == "inbox" and not unread:
+        if folder == "inbox" and not unread and not query:
             return self.inbox(user_id, page_token)
         filters = {"pageToken": page_token}
         if folder == "archive":
@@ -52,6 +52,10 @@ class GmailService:
             filters["includeSpamTrash"] = "true"
         if unread:
             filters["q"] = f"{filters.get('q', '')} is:unread".strip()
+        if query:
+            # Keep Gmail's OR expressions grouped inside the current folder.
+            prefix = filters.get("q")
+            filters["q"] = f"{prefix} ({query})" if prefix else query
         return self._message_page(user_id, filters, 20)
 
     def recent_messages(self, user_id: str, limit: int, page_token: str = "") -> dict:
@@ -106,7 +110,10 @@ class GmailService:
             "/messages/" + quote(message_id, safe=""),
             params={"format": "full"},
         )
-        return mail_message(data)
+        message = mail_message(data)
+        reply = reply_context(data)
+        message["replyTo"] = reply.to if reply else None
+        return message
 
     def inline_images(
         self, user_id: str, message_id: str, attachment_ids: list[str]
@@ -182,6 +189,50 @@ class GmailService:
             scopes=MODIFY_SCOPES,
             params={"fields": "id"},
         )
+
+    def restore(self, user_id: str, message_id: str) -> dict:
+        return self.client.request(
+            user_id,
+            "POST",
+            "/messages/" + quote(message_id, safe="") + "/untrash",
+            scopes=MODIFY_SCOPES,
+            params={"fields": "id,labelIds"},
+        )
+
+    def reply(
+        self, user_id: str, sender: str, message_id: str, to: str, body: str
+    ) -> dict:
+        # Re-read the original from this account. The browser only confirms
+        # the displayed destination and supplies the newly written body.
+        original = self.client.request(
+            user_id,
+            "GET",
+            "/messages/" + quote(message_id, safe=""),
+            params={
+                "format": "metadata",
+                "metadataHeaders": [
+                    "From",
+                    "To",
+                    "Reply-To",
+                    "Subject",
+                    "Message-ID",
+                    "References",
+                ],
+            },
+        )
+        context = reply_context(original)
+        if not context or context.to != to:
+            raise HTTPException(
+                409, "Could not confirm the reply address. Reopen the message in Gmail."
+            )
+        raw = encode_draft(sender, context.to, context.subject, body, reply=context)
+        data = self.client.request(
+            user_id,
+            "POST",
+            "/messages/send",
+            json={"threadId": context.thread_id, "raw": raw},
+        )
+        return {"id": data["id"], "threadId": data.get("threadId")}
 
     def send(self, user_id: str, sender: str, to: str, subject: str, body: str) -> dict:
         data = self.client.request(

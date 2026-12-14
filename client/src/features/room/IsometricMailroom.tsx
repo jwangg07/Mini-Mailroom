@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import type { useSession } from '../auth/useSession'
 import ComposeForm from '../mail/ComposeForm'
 import type { ComposeFormHandle } from '../mail/ComposeForm'
+import { MailTool } from '../mail/MailIcon'
+import { ReplyProvider } from '../mail/ReplyBox'
+import MailHeading from './MailHeading'
 import RoomAssistant from './RoomAssistant'
+import RoomArtwork from './RoomArtwork'
+import type { RoomAppearance } from './roomAppearance'
 import RoomFolder from './RoomFolder'
 import RoomOrganizer from './RoomOrganizer'
 import RoomScene from './RoomScene'
@@ -14,10 +19,31 @@ import { useRoomPicture } from './useRoomPicture'
 import type { Station } from './roomLayout'
 import '../mail/mail.css'
 import './room.css'
+import './roomMail.css'
 
 type Session = ReturnType<typeof useSession>
 type MailStation = Exclude<Station, 'assistant'>
 const zoomLevels = [0.8, 1, 1.2, 1.4]
+
+const introductions = {
+  inbox: 'Read, star, and reply to your mail from the inbox shelf.',
+  compose: 'Write a new message at the desk and send it from your Gmail account.',
+  organizer: 'Browse your folders, starred messages, and Gmail labels.',
+  sent: 'Find messages you’ve sent and follow up on a conversation.',
+  trash: 'Review discarded mail and restore messages you still need.',
+}
+
+function GuestPanel({ station, appearance }: { station: MailStation, appearance: RoomAppearance }) {
+  const carrier = useRoomPicture(appearance, 'mail-carrier')
+  return (
+    <div className="room-panel-scroll room-auth">
+      <RoomArtwork picture={carrier} />
+      <h2>Connect Gmail</h2>
+      <p>{introductions[station]}</p>
+      <a className="google-button" href="/auth/google/login">Sign in with Google</a>
+    </div>
+  )
+}
 
 export default function IsometricMailroom({ session }: { session: Session }) {
   const [active, setActive] = useState<MailStation | null>(null)
@@ -27,19 +53,18 @@ export default function IsometricMailroom({ session }: { session: Session }) {
   const [appearance, setAppearance] = useState(readRoomAppearance)
   const picture = useRoomPicture(appearance)
   const [zoomStep, setZoomStep] = useState(1)
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const panelRef = useRef<HTMLElement>(null)
   const composeForm = useRef<ComposeFormHandle>(null)
   const buttons = useRef<Partial<Record<Station, HTMLButtonElement>>>({})
   const userId = session.user?.id
   const mailPanelOpen = active !== null
   const directFolder = active === 'inbox' || active === 'sent' || active === 'trash' ? active : null
-  const title = active && userId
-    ? active === 'compose' ? 'New message' : stations[active].label
-    : 'Connect Gmail'
+  const title = active === 'compose' ? 'New message' : active ? stations[active].label : ''
 
   useEffect(() => {
     if (active && (active !== 'compose' || !userId)) {
-      titleRef.current?.focus({ preventScroll: true })
+      panelRef.current?.focus({ preventScroll: true })
     }
   }, [active, userId])
 
@@ -47,8 +72,9 @@ export default function IsometricMailroom({ session }: { session: Session }) {
 
   function closePanel() {
     const previous = active
+    setExpanded(false)
     setActive(null)
-    if (previous) buttons.current[previous]?.focus({ preventScroll: true })
+    if (previous) requestAnimationFrame(() => buttons.current[previous]?.focus({ preventScroll: true }))
   }
 
   function toggleStation(station: Station) {
@@ -64,6 +90,15 @@ export default function IsometricMailroom({ session }: { session: Session }) {
     setActive(station)
   }
 
+  const panelActions = (
+    <>
+      <MailTool className="panel-expand" icon={expanded ? 'shrink' : 'expand'}
+        label={expanded ? 'Show room' : 'Expand panel'} aria-pressed={expanded}
+        onClick={() => setExpanded(value => !value)} />
+      <MailTool icon="close" label="Close panel" onClick={closePanel} />
+    </>
+  )
+
   const signIn = !userId && (
     <div className="room-panel-scroll room-auth">
       {session.loading ? (
@@ -78,6 +113,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
     <main
       className="isometric-mailroom"
       data-panel-open={mailPanelOpen}
+      data-expanded={expanded && mailPanelOpen}
       data-view={appearance.windowView}
       aria-label="Mini Mailroom"
       onKeyDown={(event) => {
@@ -113,24 +149,26 @@ export default function IsometricMailroom({ session }: { session: Session }) {
       <section
         id="room-mail-panel"
         className="room-panel"
-        aria-labelledby="room-panel-title"
+        aria-label={title}
+        ref={panelRef}
+        tabIndex={-1}
         hidden={!mailPanelOpen}
       >
-        <header className="room-panel-heading">
-          <h1 id="room-panel-title" tabIndex={-1} ref={titleRef}>{title}</h1>
-          <button type="button" className="room-close" aria-label="Close panel" onClick={closePanel}>×</button>
-        </header>
-        {mailPanelOpen && signIn}
+        {mailPanelOpen && (!userId || active === 'compose') && (
+          <MailHeading title={title}>{panelActions}</MailHeading>
+        )}
+        {active && !userId && (session.loading ? signIn : <GuestPanel station={active} appearance={appearance} />)}
         {userId && (
-          <>
+          <ReplyProvider key={userId}>
             {directFolder && (
-              <RoomFolder key={`${userId}:${directFolder}`} folder={directFolder} title={stations[directFolder].label} />
+              <RoomFolder key={directFolder} folder={directFolder}
+                title={stations[directFolder].label} panelActions={panelActions} />
             )}
-            {active === 'organizer' && <RoomOrganizer key={userId} />}
+            {active === 'organizer' && <RoomOrganizer panelActions={panelActions} />}
             <div className="room-panel-scroll room-composer" hidden={active !== 'compose'}>
               <ComposeForm key={userId} ref={composeForm} open={active === 'compose'} />
             </div>
-          </>
+          </ReplyProvider>
         )}
       </section>
       <RoomAssistant
