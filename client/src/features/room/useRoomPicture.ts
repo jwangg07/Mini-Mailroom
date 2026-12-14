@@ -4,10 +4,9 @@ import { isOriginalAppearance } from './roomAppearance'
 import type { RoomAppearance } from './roomAppearance'
 import type { PieceId } from './roomFurniture'
 
-// The room, settings and portrait consume one result, including on retry.
 // Keep the last complete picture while fetching a finish. Ignore late replies
 // after a newer selection or a reset.
-export function useRoomPicture(appearance: RoomAppearance, piece?: PieceId) {
+export function useRoomPicture(appearance: RoomAppearance, piece?: PieceId, live = false) {
   const [attempt, retry] = useReducer(n => n + 1, 0)
   const [missingStill, setMissingStill] = useState(false)
   const [result, setResult] = useState<ImageData | 'failed'>()
@@ -18,16 +17,16 @@ export function useRoomPicture(appearance: RoomAppearance, piece?: PieceId) {
   useEffect(() => {
     if (!needsRender) return
     let current = true
-    const frame = piece ? pieceFrame(appearance, piece) : roomFrame(appearance)
+    const frame = piece ? pieceFrame(appearance, piece) : roomFrame(appearance, live)
     void frame.then(
       pixels => { if (current) setResult(pixels) },
       () => { if (current) setResult('failed') },
     )
     return () => { current = false }
-  }, [appearance, piece, needsRender, attempt])
+  }, [appearance, live, piece, needsRender, attempt])
 
   return {
-    piece,
+    live, piece,
     image: needsRender && result !== 'failed' ? result : undefined,
     failed: needsRender && result === 'failed',
     onMissingStill: () => setMissingStill(true),

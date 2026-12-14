@@ -5,6 +5,8 @@ import { getLabels } from '../mail/api'
 import type { MailFolder, MailLabel } from '../mail/types'
 import MailHeading from './MailHeading'
 import RoomFolder from './RoomFolder'
+import { stationForFolder } from './roomLayout'
+import type { Station } from './roomLayout'
 
 const folders = [
   { folder: 'inbox', title: 'Inbox' },
@@ -18,7 +20,7 @@ type Destination =
   | { folder: Exclude<MailFolder, 'label'>; title: string; labelId?: undefined }
   | { folder: 'label'; title: string; labelId: string }
 
-export default function RoomOrganizer({ panelActions }: { panelActions: ReactNode }) {
+export default function RoomOrganizer({ panelActions, onTask }: { panelActions: ReactNode; onTask: (station: Station) => void }) {
   const [destination, setDestination] = useState<Destination | null>(null)
   const [labels, setLabels] = useState<MailLabel[] | null>(null)
   const [error, setError] = useState('')
@@ -45,6 +47,7 @@ export default function RoomOrganizer({ panelActions }: { panelActions: ReactNod
 
   function open(next: Destination, from: HTMLButtonElement) {
     opener.current = from
+    onTask(stationForFolder(next.folder))
     setDestination(next)
   }
 
@@ -99,7 +102,10 @@ export default function RoomOrganizer({ panelActions }: { panelActions: ReactNod
           )}
       </div>
       {destination && (
-        <RoomFolder {...destination} panelActions={panelActions} onFolders={() => setDestination(null)} />
+        <RoomFolder {...destination} onTask={onTask} panelActions={panelActions} onFolders={() => {
+          setDestination(null)
+          onTask('organizer')
+        }} />
       )}
     </>
   )

@@ -125,9 +125,39 @@
   pointer-events: auto;
 }
 
-.room-furniture-label {
+.room-character {
   position: absolute;
   z-index: 1;
+  user-select: none;
+}
+
+.room-character:not([data-pose]) {
+  visibility: hidden;
+}
+
+.room-character canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* Leave the transparent margins and extended arms click-through. */
+.room-character::after {
+  content: '';
+  position: absolute;
+  inset: 7.5% 27% 10%;
+  border-radius: 30%;
+  pointer-events: auto;
+}
+
+.room-station:is(:hover, :focus-visible) .room-character {
+  filter: drop-shadow(0 0 2px #ffdf9b);
+}
+
+.room-furniture-label {
+  position: absolute;
+  z-index: 2;
   padding: 3px clamp(6px, 1.5cqw, 8px);
   border-block: 2px solid #b89161;
   background: var(--paper);

@@ -21,6 +21,7 @@ type AssistantChatProps = {
   updating: boolean
   onClose: () => void
   onUseDraft: (draft: MailDraft) => boolean
+  onActivity?: (event: 'request' | 'sent' | AssistantReply) => void
   onChangeLabel: (messageId: string, labelId: string, applied: boolean, reportError: ReportError) => Promise<boolean>
   onLabelsUpdated: (updates: MessageLabelUpdate[]) => void
   onOpenMessage: (messageId: string, reportError: ReportError) => Promise<void>
@@ -75,6 +76,7 @@ export default function AssistantChat({
   updating,
   onClose,
   onUseDraft,
+  onActivity,
   onChangeLabel,
   onLabelsUpdated,
   onOpenMessage,
@@ -151,6 +153,7 @@ export default function AssistantChat({
       await sendMail(draft)
       setDelivery(id, { status: 'sent', to: draft.to })
       setReviewId(null)
+      onActivity?.('sent')
     } catch (reason) {
       if (reason instanceof HttpError && reason.status >= 400 && reason.status < 500 && reason.status !== 408) {
         setReviewId(id)
@@ -185,6 +188,7 @@ export default function AssistantChat({
       answer: Array.from(reply.answer).slice(0, 500).join(''),
     }))
     setPending(question)
+    onActivity?.('request')
     try {
       const reply = await askAssistant({
         prompt,
@@ -203,6 +207,7 @@ export default function AssistantChat({
           setReviewId(null)
         }
         setTurns((previous) => [...previous, { ...question, reply }])
+        onActivity?.(reply)
         if (reply.actions?.some(({ kind }) => kind === 'draft')) setReviewId(null)
       }
     } catch (reason) {

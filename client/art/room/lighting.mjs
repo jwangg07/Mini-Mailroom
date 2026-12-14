@@ -35,7 +35,7 @@ const { top: desktop, legs: deskLegs, pedestal } = deskParts(pieces['compose-des
 // and narrower body. The small amount of scattered light softens its shadow.
 const run = 0.8
 const drift = 0.2
-function transmitted(u, v, z) {
+function transmitted(u, v, z, seated) {
   const at = x => v + (u - x) * drift
   if (windowPart(at(0), z + u / run) !== 'pane') return 0
   const [a, b, w, d, h] = desktop
@@ -48,6 +48,7 @@ function transmitted(u, v, z) {
   const railU = s + sw - 1
   const rail = z + (u - railU) / run - seat
   if (rail >= 9 && rail <= 13 && at(railU) >= t - 1 && at(railU) <= t + sd + 1) return 0.12
+  if (!seated) return 1
   const [, du, dv] = props['seated-assistant']
   const across = at(s + du) - t - dv
   const rise = z + (u - s - du) / run - seat
@@ -110,7 +111,7 @@ export function lightScene({ images, layers }) {
   const [standX, standY] = anchor('desk-lamp')
   const [cx, cy] = anchor('mail-carrier')
   const [px, py] = anchor('floor-parcels')
-  const beam = soften((x, y) => transmitted(...ground(x + 0.5, y + 0.5), 0), 0.88)
+  const beam = soften((x, y) => transmitted(...ground(x + 0.5, y + 0.5), 0, layers['seated-assistant']), 0.88)
   const penumbra = soften((x, y) => beam[y * size + x], 3.5)
   const footprint = Object.keys(pieces).filter(id => id !== 'wall-shelf')
   const carrier = blank()
@@ -161,7 +162,7 @@ export function lightScene({ images, layers }) {
     const layer = layerLights[id] = blank()
     const lampMask = blank()
     const sunMask = blank()
-    const occluders = Object.keys(props).filter(name => props[name][0] === id)
+    const occluders = Object.keys(props).filter(name => layers[name] && props[name][0] === id)
       .map(name => contact(layers[name].pixels, 0, 1, 1.3))
     for (let i = 0; i < size * size; i++) {
       const p = i * 4
@@ -177,7 +178,7 @@ export function lightScene({ images, layers }) {
         const [u, v] = ground(x + 0.5, y + 0.5 + h)
         const onTop = distanceToBase(u, v, desktop) < 0.6
         lamp += (onTop ? 1.12 : 0.48) * falloff(x - standX - 13, y - standY - 2, 11, 7)
-        if (onTop) sun += 0.44 * transmitted(u, v, h)
+        if (onTop) sun += 0.44 * transmitted(u, v, h, layers['seated-assistant'])
       }
       if (id === 'seated-assistant' || id === 'desk-tray') lamp += 0.22 * warm(x, y, 16, 15)
       if (id === 'desk-lamp') { lamp = 0.03; sun = 0.04 }

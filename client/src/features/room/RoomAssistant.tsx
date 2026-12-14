@@ -3,37 +3,29 @@ import type { ReactNode } from 'react'
 import type { MailDraft } from '../mail/types'
 import { useMessageReader } from '../mail/useMessageReader'
 import RoomDialog from './RoomDialog'
-import RoomArtwork from './RoomArtwork'
-import type { RoomPicture } from './useRoomPicture'
-import { roomLayout } from './roomLayout'
+import { assistantModel } from './assistantModel'
+import { assistantDestination } from './assistantMotion'
+import type { Station } from './roomLayout'
 import './roomAssistant.css'
 
 const AssistantChat = lazy(() => import('../mail/AssistantChat'))
-
-// Keep two pixels of breathing room around the full registered silhouette.
-const assistant = roomLayout.atlas.frames['seated-assistant']
-const portrait = {
-  aspectRatio: `${assistant.width + 4} / ${assistant.height + 4}`,
-  '--portrait-left': `${(2 - assistant.x) * 100 / (assistant.width + 4)}%`,
-  '--portrait-top': `${(2 - assistant.y) * 100 / (assistant.height + 4)}%`,
-  '--portrait-size': `${roomLayout.pixelSize * 100 / (assistant.width + 4)}%`,
-}
 
 type DialogueProps = {
   open: boolean
   onClose: () => void
   onUseDraft: (draft: MailDraft) => boolean
+  onTask: (station: Station) => void
 }
 
 type RoomAssistantProps = DialogueProps & {
-  picture: RoomPicture
+  sheet: string
   daylight: boolean
   started: boolean
   userId?: string
   signIn: ReactNode
 }
 
-export default function RoomAssistant({ open, onClose, onUseDraft, started, userId, signIn, picture, daylight }: RoomAssistantProps) {
+export default function RoomAssistant({ open, onClose, onUseDraft, onTask, sheet, daylight, started, userId, signIn }: RoomAssistantProps) {
   const guestHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -44,18 +36,19 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
     <RoomDialog
       id="room-assistant-dialogue"
       className="room-assistant-frame"
-      label="Assistant dialogue"
+      label={`${assistantModel.name}, mail assistant`}
       open={open}
       onClose={onClose}
     >
       <div className="room-assistant-portrait" aria-hidden="true">
-        <div className="room-portrait-window" style={portrait}>
-          {open && <RoomArtwork picture={picture} portrait />}
+        <div className="room-portrait-window">
+          <img src={sheet} alt="" draggable={false} />
         </div>
+        <span>{assistantModel.name}</span>
       </div>
       {userId ? started && (
         <Suspense fallback={<p className="room-assistant-loading" role="status">Opening conversation…</p>}>
-          <SignedInDialogue key={userId} open={open} onClose={onClose} onUseDraft={onUseDraft} />
+          <SignedInDialogue key={userId} open={open} onClose={onClose} onUseDraft={onUseDraft} onTask={onTask} />
         </Suspense>
       ) : (
         <div className="room-assistant-guest">
@@ -64,7 +57,7 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
             <button type="button" className="room-close" aria-label="Close assistant" onClick={onClose}>×</button>
           </header>
           <div className="room-panel-scroll">
-            <p className="room-assistant-welcome">{daylight ? 'Hello!' : 'Evening!'} Connect Gmail and I can help you sort your mail.</p>
+            <p className="room-assistant-welcome">{daylight ? 'Hello' : 'Evening'}, I’m {assistantModel.name}! Connect Gmail and I can help you find letters, sort your mail, and draft replies.</p>
             {signIn}
           </div>
         </div>
@@ -73,7 +66,7 @@ export default function RoomAssistant({ open, onClose, onUseDraft, started, user
   )
 }
 
-function SignedInDialogue({ open, onClose, onUseDraft }: DialogueProps) {
+function SignedInDialogue({ open, onClose, onUseDraft, onTask }: DialogueProps) {
   const reader = useMessageReader({ loadLabels: false })
 
   return (
@@ -84,14 +77,23 @@ function SignedInDialogue({ open, onClose, onUseDraft }: DialogueProps) {
       updating={reader.updating || reader.openingId !== null}
       onClose={onClose}
       onUseDraft={onUseDraft}
-      onOpenMessage={reader.openMessage}
+      onActivity={(event) => {
+        const destination = assistantDestination(event)
+        if (destination) onTask(destination)
+      }}
+      onOpenMessage={(id, reportError) => {
+        onTask('inbox')
+        return reader.openMessage(id, reportError)
+      }}
       onLabelsUpdated={reader.applyLabelUpdates}
-      onChangeLabel={(messageId, labelId, applied, reportError) => {
+      onChangeLabel={async (messageId, labelId, applied, reportError) => {
         if (reader.selected?.id === messageId) {
-          return reader.updateMessage({ id: labelId, applied }, reportError)
+          const updated = await reader.updateMessage({ id: labelId, applied }, reportError)
+          if (updated) onTask('organizer')
+          return updated
         }
         reportError('Open the email you want to update first.')
-        return Promise.resolve(false)
+        return false
       }}
     />
   )

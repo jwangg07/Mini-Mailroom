@@ -73,6 +73,16 @@ export function exportsForRoom() {
   const data = { color: room.color.data, material: room.material.data, light: room.light.data }
   decorated.data.set(paintRoom(data, defaultAppearance))
   images['furniture/room-decorated'] = decorated
+  // Keep the seated cutout in the picker and downloadable still only.
+  delete scene.layers['seated-assistant']
+  const live = composite(scene, lightScene(scene)).room
+  layout.liveStations = stationOutlines(live.material)
+  for (const [name, img] of Object.entries(live)) images['furniture/live-' + name] = img
+  const still = blank()
+  still.data.set(paintRoom({
+    color: live.color.data, material: live.material.data, light: live.light.data,
+  }, defaultAppearance))
+  images['furniture/live-room'] = still
   return { images, layout }
 }
 

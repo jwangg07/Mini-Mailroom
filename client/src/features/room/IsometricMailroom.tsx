@@ -5,6 +5,7 @@ import type { ComposeFormHandle } from '../mail/ComposeForm'
 import { MailTool } from '../mail/MailIcon'
 import { ReplyProvider } from '../mail/ReplyBox'
 import MailHeading from './MailHeading'
+import { useAssistantSheet } from './assistantModel'
 import RoomAssistant from './RoomAssistant'
 import RoomArtwork from './RoomArtwork'
 import type { RoomAppearance } from './roomAppearance'
@@ -47,11 +48,14 @@ function GuestPanel({ station, appearance }: { station: MailStation, appearance:
 
 export default function IsometricMailroom({ session }: { session: Session }) {
   const [active, setActive] = useState<MailStation | null>(null)
+  const [task, setTask] = useState<{ station: Station; source: Station } | null>(null)
   const [assistantStarted, setAssistantStarted] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [appearance, setAppearance] = useState(readRoomAppearance)
   const picture = useRoomPicture(appearance)
+  const live = useRoomPicture(appearance, undefined, true)
+  const sheet = useAssistantSheet(appearance.furnitureColors['seated-assistant'])
   const [zoomStep, setZoomStep] = useState(1)
   const [expanded, setExpanded] = useState(false)
   const panelRef = useRef<HTMLElement>(null)
@@ -70,7 +74,18 @@ export default function IsometricMailroom({ session }: { session: Session }) {
 
   useEffect(() => saveRoomAppearance(appearance), [appearance])
 
+  function startTask(station: Station | null) {
+    setTask(station && { station, source: station })
+  }
+
+  function onTask(station: Station) {
+    // A late response from a closed panel must not interrupt a newer task.
+    const source = assistantOpen ? 'assistant' : active
+    setTask((current) => current && current.source === source ? { ...current, station } : current)
+  }
+
   function closePanel() {
+    setTask(null)
     const previous = active
     setExpanded(false)
     setActive(null)
@@ -79,6 +94,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
 
   function toggleStation(station: Station) {
     if (station === 'assistant') {
+      startTask(station)
       setAssistantStarted(true)
       setAssistantOpen(true)
       return
@@ -88,6 +104,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
       return
     }
     setActive(station)
+    startTask(station)
   }
 
   const panelActions = (
@@ -137,7 +154,9 @@ export default function IsometricMailroom({ session }: { session: Session }) {
       />
       <RoomScene
         active={assistantOpen ? 'assistant' : active}
-        picture={picture}
+        picture={live}
+        task={task}
+        sheet={sheet}
         showLabels={appearance.showLabels}
         zoom={zoomLevels[zoomStep]}
         onToggle={toggleStation}
@@ -161,28 +180,33 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         {userId && (
           <ReplyProvider key={userId}>
             {directFolder && (
-              <RoomFolder key={directFolder} folder={directFolder}
+              <RoomFolder onTask={onTask} key={directFolder} folder={directFolder}
                 title={stations[directFolder].label} panelActions={panelActions} />
             )}
-            {active === 'organizer' && <RoomOrganizer panelActions={panelActions} />}
+            {active === 'organizer' && <RoomOrganizer onTask={onTask} panelActions={panelActions} />}
             <div className="room-panel-scroll room-composer" hidden={active !== 'compose'}>
-              <ComposeForm key={userId} ref={composeForm} open={active === 'compose'} />
+              <ComposeForm key={userId} ref={composeForm} open={active === 'compose'} onSent={() => onTask('sent')} />
             </div>
           </ReplyProvider>
         )}
       </section>
       <RoomAssistant
-        picture={picture}
+        sheet={sheet}
         daylight={appearance.windowView === 'daylight'}
         open={assistantOpen}
         started={assistantStarted}
         userId={userId}
         signIn={assistantOpen && signIn}
-        onClose={() => setAssistantOpen(false)}
+        onTask={onTask}
+        onClose={() => {
+          setAssistantOpen(false)
+          startTask(active)
+        }}
         onUseDraft={(draft) => {
           if (!composeForm.current?.loadDraft(draft)) return false
           setAssistantOpen(false)
           setActive('compose')
+          startTask('compose')
           return true
         }}
       />

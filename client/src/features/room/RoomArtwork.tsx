@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import liveRoom from './assets/furniture/live-room.png'
 import { roomLayout } from './roomLayout'
 import type { RoomPicture } from './useRoomPicture'
 
@@ -25,7 +26,7 @@ export default function RoomArtwork({ picture, selectionFailed, portrait }: Prop
       ) : piece ? (
         !failed && <span className="room-piece-art" aria-hidden="true" />
       ) : (
-        <img className="room-art" src={roomLayout.image} width={size} height={size}
+        <img className="room-art" src={picture.live ? liveRoom : roomLayout.image} width={size} height={size}
           alt="" draggable={false} onError={onMissingStill} />
       )}
       {!portrait && (failed || selectionFailed) && (

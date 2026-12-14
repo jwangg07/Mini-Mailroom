@@ -1,3 +1,6 @@
+import liveColor from './assets/furniture/live-color.png'
+import liveLight from './assets/furniture/live-light.png'
+import liveMaterial from './assets/furniture/live-material.png'
 import colorUrl from './assets/furniture/scene-color.png'
 import lightUrl from './assets/furniture/scene-light.png'
 import materialUrl from './assets/furniture/scene-material.png'
@@ -59,21 +62,24 @@ async function loadFinishes(appearance: RoomAppearance) {
   return textures
 }
 
-export async function renderRoomAppearance(appearance: RoomAppearance) {
+export async function renderRoomAppearance(appearance: RoomAppearance, live = false) {
   const [color, material, light, textures] = await Promise.all([
-    loadPixels(colorUrl), loadSelectionMap(), loadPixels(lightUrl), loadFinishes(appearance),
+    loadPixels(live ? liveColor : colorUrl), loadPixels(live ? liveMaterial : materialUrl),
+    loadPixels(live ? liveLight : lightUrl), loadFinishes(appearance),
   ])
   const pixels = paintRoom({ color, material, light }, appearance, textures)
   return new ImageData(pixels, size, size)
 }
 
 // Reuse the frame when saving a PNG or opening the room in Strict Mode.
-const frames = new WeakMap<RoomAppearance, Promise<ImageData>>()
+const stillFrames = new WeakMap<RoomAppearance, Promise<ImageData>>()
+const liveFrames = new WeakMap<RoomAppearance, Promise<ImageData>>()
 
-export function roomFrame(appearance: RoomAppearance) {
+export function roomFrame(appearance: RoomAppearance, live = false) {
+  const frames = live ? liveFrames : stillFrames
   const cached = frames.get(appearance)
   if (cached) return cached
-  const frame = renderRoomAppearance(appearance).catch(error => {
+  const frame = renderRoomAppearance(appearance, live).catch(error => {
     frames.delete(appearance)
     throw error
   })

@@ -9,6 +9,8 @@ import type { MailFolder, MailSummary } from '../mail/types'
 import { useInbox } from '../mail/useInbox'
 import { useMessageReader } from '../mail/useMessageReader'
 import type { MoveAction } from '../mail/useMessageReader'
+import { stationForFolder } from './roomLayout'
+import type { Station } from './roomLayout'
 import FolderTools from './FolderTools'
 import MailHeading from './MailHeading'
 
@@ -16,6 +18,7 @@ type RoomFolderProps = {
   folder: MailFolder
   title: string
   labelId?: string
+  onTask: (station: Station) => void
   panelActions: ReactNode
   onFolders?: () => void
 }
@@ -27,7 +30,7 @@ const moveNotices = {
   restore: 'Restored from Trash.',
 }
 
-export default function RoomFolder({ folder, title, labelId, panelActions, onFolders }: RoomFolderProps) {
+export default function RoomFolder({ folder, title, labelId, onTask, panelActions, onFolders }: RoomFolderProps) {
   const [filter, setFilter] = useState({ unread: false, search: '' })
   const { unread, search } = filter
   const page = useInbox(folder, unread, labelId, search)
@@ -42,6 +45,7 @@ export default function RoomFolder({ folder, title, labelId, panelActions, onFol
 
   const reader = useMessageReader({
     onRemove: (id, action) => {
+      onTask(action === 'trash' ? 'trash' : action === 'archive' ? 'organizer' : 'inbox')
       setMove({ id, action })
       // Archiving an email keeps its star and its custom labels.
       if ((folder === 'starred' || labelId) && (action === 'archive' || action === 'inbox')) {
@@ -51,6 +55,7 @@ export default function RoomFolder({ folder, title, labelId, panelActions, onFol
       }
     },
     onLabels: (id, ids) => {
+      onTask('organizer')
       page.syncLabels(id, ids)
       // Let people finish reading before a filter removes the current row.
       if (unread || labelId || search || folder === 'starred') changed.current = true
@@ -87,6 +92,7 @@ export default function RoomFolder({ folder, title, labelId, panelActions, onFol
   }, [page.pageToken, filter])
 
   function open(id: string) {
+    onTask(stationForFolder(folder))
     setLastOpened(id)
     setMove(undefined)
     setError('')
@@ -117,6 +123,7 @@ export default function RoomFolder({ folder, title, labelId, panelActions, onFol
       if (action === 'trash') await restoreMessage(id)
       else if (action === 'restore') await trashMessage(id)
       else await changeLabel(id, 'INBOX', action === 'archive')
+      onTask(stationForFolder(folder))
       setMove(undefined)
       page.reloadPage()
     } catch (reason) {
@@ -141,12 +148,14 @@ export default function RoomFolder({ folder, title, labelId, panelActions, onFol
         <MailHeading title={title} back={onFolders}>
           <MailTool icon="refresh" label="Refresh" busy={page.loading || locked} onClick={() => {
             listPane.current?.scrollTo(0, 0)
+            onTask(stationForFolder(folder))
             page.refreshInbox()
           }} />
           {panelActions}
         </MailHeading>
         <FolderTools title={title} {...filter} disabled={locked} filter={(nextUnread, query) => {
           if (unread === nextUnread && search === query) return
+          onTask(stationForFolder(folder))
           setFilter({ unread: nextUnread, search: query })
           setError('')
           setMove(undefined)

@@ -6,9 +6,10 @@ import type { MailDraft } from './types'
 
 export type ComposeFormHandle = { loadDraft: (draft: MailDraft) => boolean }
 
-export default function ComposeForm({ open, onClose, ref }: {
+export default function ComposeForm({ open, onClose, onSent, ref }: {
   open: boolean
   onClose?: () => void
+  onSent?: () => void
   ref?: Ref<ComposeFormHandle>
 }) {
   const [draft, setDraft] = useState<MailDraft>({
@@ -57,6 +58,7 @@ export default function ComposeForm({ open, onClose, ref }: {
       await sendMail(draft)
       setDraft({ to: '', subject: '', body: '' })
       setNotice('Message sent.')
+      onSent?.()
     } catch (reason) {
       setError(sendFailure(reason))
     } finally {

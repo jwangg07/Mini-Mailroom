@@ -8,8 +8,9 @@ See the [security guide](docs/SECURITY_CHANGES.md) for the changes and rollout s
 See the [architecture guide](docs/ARCHITECTURE.md) to follow sign-in, inbox
 loading, and sending from the screen through the backend.
 
-Open **Assistant** in your mailbox to ask about email, search Gmail, draft a
-reply, or get label suggestions. See the [assistant guide](docs/MAIL_ASSISTANT.md)
+Select **Dot** in the room or **Assistant** in the original mailbox to ask
+about email, search Gmail, draft a reply, or get label suggestions.
+See the [assistant guide](docs/MAIL_ASSISTANT.md)
 for local setup, AWS configuration, and a signed-in smoke test.
 
 ## Read and organize mail
@@ -247,9 +248,9 @@ uv run ruff format --check main.py app integrations tests
 
 ```powershell
 cd client
+npm.cmd test
 npm.cmd run build
 npm.cmd run lint
-npm.cmd test
 ```
 
 Security scanning remains a separate maintenance task; CodeBuild runs tests, lint,

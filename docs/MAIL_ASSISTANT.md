@@ -1,7 +1,7 @@
 # Mail assistant
 
-Open **Assistant** from the mailbox navigation and describe the task in your
-own words. Try one of these prompts.
+Select **Dot** or his chair in the room. On `/dev`, open **Assistant** from
+the mailbox navigation. Try one of these prompts.
 
 - Summarize my last five inbox emails and highlight deadlines and notices.
 - Read my newest eight emails and apply any relevant Gmail labels.
@@ -19,6 +19,41 @@ can return Gmail's receipt directly.
 Before a Gmail write, a separate check uses only the latest user prompt to
 verify that it requests the action. The Gmail connection belongs to the current
 Mini-Mailroom session. Confirmed updates are returned to the chat.
+
+## Dot in the room
+
+Select **Inbox** to watch Dot collect a letter from the shelf. **Organizer**
+sends him to the filing cabinet, **Compose** to his desk, **Sent** to the
+outgoing cart, and **Trash** to the bin. Switching stations redirects him
+mid-stride. You can try these animations before signing in.
+
+Dot also reacts to mailbox actions and the assistant's reported activity.
+The animation never makes Gmail requests. Idle rounds are decorative, and
+the message status in the panel or chat remains the source of truth for
+delivery. Enabling reduced motion on your device keeps Dot seated.
+
+### Adding a character
+
+The model name and transparent PNG are selected in
+`client/src/features/room/assistantModel.ts`. Use the same 384 × 360 sheet
+layout as `assets/characters/dot.png` for a drop-in replacement. Each row has
+eight 48 × 40 frames with the feet anchored at (24, 36). Draw facing right.
+The room mirrors the poses for leftward travel.
+
+| Row | Poses |
+| --- | --- |
+| 1 | Standing, blink, lift, smile, three wave poses, hop |
+| 2–3 | Walk toward and away from the viewer, four steps empty-handed then four carrying a letter |
+| 4 | Seated, blink, lift, three reading poses, two wave poses |
+| 5 | Write and stamp a letter |
+| 6 | Reach for a letter and take it from the shelf. Reverse to file it. |
+| 7–8 | Deliver to the cart and toss paper into the bin |
+| 9 | Inspect a letter while standing |
+
+`assistantMotion.ts` controls routes and timing on the room's 250 × 250 grid.
+The portrait uses rows 1 and 9. Keep the chair empty in both the furniture
+layers and the default room export so the character can move independently.
+Run `npm test` in `client` to check routes and task handling.
 
 ## Run locally
 
