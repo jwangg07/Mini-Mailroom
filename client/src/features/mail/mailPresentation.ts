@@ -14,13 +14,11 @@ export function displayDate(value: string, full = false, now = new Date()) {
 export function correspondent(header: string) {
   const value = header.trim()
   const match = /^(?:"([^"]+)"\s*|([^<>,]*))<([^<>]+)>$/.exec(value)
-  const address = match?.[3].trim()
+  const address = match?.[3].trim() ?? (/^[^\s<>,@]+@[^\s<>,@]+$/.test(value) ? value : undefined)
   const name = (match?.[1] ?? match?.[2])?.trim() || address || value
-  const first = name.codePointAt(0)
-  const initial = first ? String.fromCodePoint(first).toLocaleUpperCase() : '?'
   let hash = 0
   for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0
-  return { name, address, initial, tone: hash % 6 }
+  return { name, address, tone: hash % 6 }
 }
 
 const symbols: Record<string, string> = {

@@ -1,6 +1,7 @@
-"""Authenticated Gmail HTTP requests and provider error translation."""
+"""Authenticated requests for mail and optional contact photos."""
 
 import json
+from collections.abc import Iterator
 from concurrent.futures import Future
 from datetime import UTC, datetime
 from threading import Lock
@@ -10,8 +11,10 @@ from fastapi import HTTPException
 
 from app.auth.store import AuthStoreError
 from app.mail.credentials import READ_SCOPES, SEND_SCOPES, GmailCredentials, reconnect
+from integrations.google.photos import CONTACT_PHOTOS_SCOPE
 
 GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me"
+PEOPLE = "https://people.googleapis.com/v1"
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
@@ -32,18 +35,44 @@ class GmailClient:
 
     def for_requests(
         self, user_id: str, method: str, *, scopes: set[str] | None = None
-    ) -> "_GmailRequests":
+    ) -> "_GoogleRequests":
         if scopes is None:
             scopes = READ_SCOPES if method == "GET" else SEND_SCOPES
-        return _GmailRequests(self.credentials, user_id, method, scopes)
+        return _GoogleRequests(self.credentials, user_id, method, scopes)
+
+    def contacts(self, user_id: str) -> Iterator[dict]:
+        """Fetch just the contact fields needed to match this page of senders."""
+        client = _GoogleRequests(
+            self.credentials, user_id, "GET", {CONTACT_PHOTOS_SCOPE}, base_url=PEOPLE
+        )
+        params = {
+            "personFields": "emailAddresses,photos",
+            "fields": "connections(emailAddresses(value),photos(url,default,metadata(primary))),nextPageToken",
+            "pageSize": 1000,
+        }
+        # Bound work for large address books. The caller stops early once
+        # all the photos on this page have been found.
+        for _ in range(3):
+            page = client.request("/people/me/connections", params=params)
+            yield from page.get("connections", [])
+            if not (token := page.get("nextPageToken")):
+                break
+            params = {**params, "pageToken": token}
 
 
-class _GmailRequests:
-    """Credentials for the Gmail calls made by one app request."""
+class _GoogleRequests:
+    """Credentials for Google API calls made by one app request."""
 
     def __init__(
-        self, credentials: GmailCredentials, user_id: str, method: str, scopes: set[str]
+        self,
+        credentials: GmailCredentials,
+        user_id: str,
+        method: str,
+        scopes: set[str],
+        *,
+        base_url: str = GMAIL,
     ):
+        self.base_url = base_url
         self.credentials = credentials
         self.user_id = user_id
         self.method = method
@@ -94,9 +123,9 @@ class _GmailRequests:
             with requests.Session() as session:
                 response = session.request(
                     method,
-                    GMAIL + path,
+                    self.base_url + path,
                     headers={"Authorization": "Bearer " + token},
-                    timeout=20,
+                    timeout=5 if self.base_url == PEOPLE else 20,
                     stream=True,
                     allow_redirects=False,
                     **kwargs,
@@ -109,13 +138,17 @@ class _GmailRequests:
                             if len(payload) > MAX_RESPONSE_BYTES:
                                 raise HTTPException(
                                     413,
-                                    "This message is too large for Mini Mailroom. Open it in Gmail.",
+                                    "Contact response too large."
+                                    if self.base_url == PEOPLE
+                                    else "This message is too large for Mini Mailroom. Open it in Gmail.",
                                 )
                     finally:
                         response.close()
                 else:
                     response.close()
         except requests.RequestException:
+            if self.base_url == PEOPLE:
+                raise HTTPException(503, "Contact photos unavailable.") from None
             detail = (
                 "Send result unknown. Check Sent in Gmail before sending again."
                 if path == "/messages/send"
@@ -127,6 +160,8 @@ class _GmailRequests:
                 raise reconnect()
             # Google rejected this request before processing it. Refresh and retry once.
             return self.request(path, _retry=True, **kwargs)
+        if self.base_url == PEOPLE and response.status_code != 200:
+            raise HTTPException(502, "Contact photos unavailable.")
         if response.status_code == 403:
             raise HTTPException(
                 403,

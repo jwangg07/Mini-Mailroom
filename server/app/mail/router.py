@@ -10,6 +10,7 @@ from app.auth.security import require_origin, require_user
 from app.auth.store import AuthStore
 from app.config import Settings
 from app.mail.schemas import (
+    ContactPhotoRequest,
     InlineImageRequest,
     MailDraft,
     MailFolder,
@@ -58,6 +59,17 @@ def create_mail_router(
             raise HTTPException(422, "A label ID is required only for the label folder")
         limit_requests(store, "mail", user["id"], settings.mail_requests_per_minute)
         return mail_service().folder(user["id"], **search.model_dump())
+
+    @router.post("/api/mail/contact-photos")
+    def contact_photos(request: Request, photos: ContactPhotoRequest):
+        require_origin(request, settings)
+        user = require_user(request, store, settings)
+        if not user.get("contactPhotos"):
+            raise HTTPException(403, "Contact photos are disabled.")
+        limit_requests(
+            store, "contact-photos", user["id"], settings.mail_requests_per_minute
+        )
+        return mail_service().contact_photos(user["id"], photos.addresses)
 
     @router.get("/api/mail/messages/{message_id}")
     def read_message(request: Request, message_id: str):

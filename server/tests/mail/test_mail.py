@@ -26,6 +26,7 @@ from app.mail.credentials import PREFIX, GmailCredentials
 from app.mail.gmail_client import GmailClient
 from app.mail.service import GmailService
 from integrations.google.credential_vault import CredentialVault
+from integrations.google.photos import CONTACT_PHOTOS_SCOPE
 
 
 def provider_response(data):
@@ -645,6 +646,7 @@ def mail_client(setup, monkeypatch):
     "path,payload",
     [
         ("search", {"query": "quiet morning"}),
+        ("contact-photos", {"addresses": ["friend@example.com"]}),
         ("messages/abc/restore", None),
         ("messages/abc/reply", {"to": "friend@example.com", "body": "Hello"}),
     ],
@@ -668,6 +670,123 @@ def test_reader_operations_require_origin_and_session(mail_client, path, payload
         == 401
     )
     gmail.request.assert_not_called()
+
+
+def enable_photos(client, store):
+    user = {"id": "alice", "email": "alice@example.com", "contactPhotos": True}
+    store.save_session("opt-in", Session(user, int(time.time()) + 600))
+    client.cookies.set(SESSION_COOKIE, "opt-in")
+
+
+def test_contact_photos_require_permission_and_bound_input(mail_client, setup):
+    client, http = mail_client
+    store, _, _, _ = setup
+    path = "/api/mail/contact-photos"
+    payload = {"addresses": ["friend@example.com"]}
+    assert client.post(path, json=payload).status_code == 403
+    enable_photos(client, store)
+    # A stale browser session cannot use a token that lacks the permission.
+    assert client.post(path, json=payload).status_code == 409
+    for addresses in (
+        [],
+        ["a@example.com"] * 21,
+        ["Not a mailbox"],
+        ["a" * 254 + "@a.com"],
+    ):
+        assert client.post(path, json={"addresses": addresses}).status_code == 422
+    http.request.assert_not_called()
+
+
+def test_contact_photos_match_requested_mailboxes_only(mail_client, setup):
+    client, http = mail_client
+    store, _, service, _ = setup
+    enable_photos(client, store)
+    service.client.credentials.capture(
+        "alice", credential(granted_scopes=[PREFIX + "modify", CONTACT_PHOTOS_SCOPE])
+    )
+    photo = "https://lh3.googleusercontent.com/friend"
+    other = "https://lh4.googleusercontent.com/other"
+    http.request.side_effect = [
+        provider_response(
+            {
+                "connections": [
+                    {
+                        "emailAddresses": [{"value": "ignored@example.com"}],
+                        "photos": [{"url": other}],
+                    },
+                    {
+                        "emailAddresses": [{"value": "initial@example.com"}],
+                        "photos": [{"default": True, "url": other}],
+                    },
+                    {
+                        "emailAddresses": [{"value": "tracking@example.com"}],
+                        "photos": [{"url": "https://example.com/beacon"}],
+                    },
+                ],
+                "nextPageToken": "next",
+            }
+        ),
+        provider_response(
+            {
+                "connections": [
+                    {
+                        "emailAddresses": [
+                            {"value": "FRIEND@example.com"},
+                            {"value": "alias@example.com"},
+                        ],
+                        "photos": [
+                            {"url": other},
+                            {"url": photo, "metadata": {"primary": True}},
+                        ],
+                    }
+                ]
+            }
+        ),
+    ]
+    response = client.post(
+        "/api/mail/contact-photos",
+        json={
+            "addresses": [
+                "Friend@example.com",
+                "initial@example.com",
+                "tracking@example.com",
+            ]
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"friend@example.com": photo}
+    assert http.request.call_count == 2
+    for call in http.request.call_args_list:
+        assert call.args == (
+            "GET",
+            "https://people.googleapis.com/v1/people/me/connections",
+        )
+        assert call.kwargs["params"]["personFields"] == "emailAddresses,photos"
+        assert "example.com" not in str(call.kwargs["params"])
+        assert not call.kwargs["allow_redirects"]
+    assert http.request.call_args.kwargs["params"]["pageToken"] == "next"
+
+
+def test_contact_lookup_stops_when_all_requested_addresses_match(setup):
+    _, _, service, http = setup
+    service.client.credentials.capture(
+        "alice", credential(granted_scopes=[CONTACT_PHOTOS_SCOPE])
+    )
+    url = "https://lh3.googleusercontent.com/ok"
+    http.request.return_value = provider_response(
+        {
+            "connections": [
+                {
+                    "emailAddresses": [{"value": "a@example.com"}],
+                    "photos": [{"url": url}],
+                }
+            ],
+            "nextPageToken": "extra",
+        }
+    )
+    assert service.contact_photos("alice", ["a@example.com"]) == {"a@example.com": url}
+    assert http.request.call_count == 1
 
 
 def test_reader_shows_only_attachment_names_and_sizes(mail_client):

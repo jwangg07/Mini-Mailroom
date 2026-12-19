@@ -86,6 +86,7 @@ class DynamoDBAuthStore:
                 "nonce": attempt.nonce,
                 "expires_at": int(attempt.expires_at),
                 "return_to_dev": attempt.return_to_dev,
+                "contact_photos": attempt.contact_photos,
             },
             ConditionExpression="attribute_not_exists(pk)",
         )
@@ -105,6 +106,7 @@ class DynamoDBAuthStore:
             item["nonce"],
             int(item["expires_at"]),
             item.get("return_to_dev", False),
+            item.get("contact_photos", False),
         )
 
     def save_session(self, session_id: str, session: Session) -> None:

@@ -15,6 +15,7 @@ from app.mail.formatting import (
 )
 from app.mail.gmail_client import GmailClient
 from app.mail.schemas import MailFolder
+from integrations.google.photos import google_photo_url
 
 
 class GmailService:
@@ -143,6 +144,32 @@ class GmailService:
                     images[attachment_id] = data
                     remaining -= len(data)
         return images
+
+    def contact_photos(self, user_id: str, addresses: list[str]) -> dict[str, str]:
+        wanted = {address.lower() for address in addresses}
+        matches = {}
+        for contact in self.client.contacts(user_id):
+            emails = {
+                email["value"].lower()
+                for email in contact.get("emailAddresses", [])
+                if email.get("value")
+            }
+            if not (found := emails & wanted):
+                continue
+            photos = sorted(
+                contact.get("photos", []),
+                key=lambda photo: not photo.get("metadata", {}).get("primary"),
+            )
+            for photo in photos:
+                if not photo.get("default") and (
+                    url := google_photo_url(photo.get("url"))
+                ):
+                    matches.update(dict.fromkeys(found, url))
+                    wanted -= found
+                    break
+            if not wanted:
+                break
+        return matches
 
     def labels(self, user_id: str) -> list[dict]:
         data = self.client.request(

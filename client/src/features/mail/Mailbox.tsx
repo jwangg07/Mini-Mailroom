@@ -11,6 +11,7 @@ import './mail.css'
 
 export default function Mailbox() {
   const inbox = useInbox()
+  const [listError, setListError] = useState('')
   const [composing, setComposing] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const inboxButton = useRef<HTMLButtonElement>(null)
@@ -20,7 +21,7 @@ export default function Mailbox() {
   const readingPane = useRef<HTMLElement>(null)
   const {
     selected, labels, labelsError, retryLabels, openingId, updating, error,
-    openMessage, closeMessage, updateMessage, applyLabelUpdates,
+    openMessage, closeMessage, updateMessage, updateRow, applyLabelUpdates,
   } = useMessageReader({
     onRemove: inbox.removeMessage,
     onLabels: inbox.syncLabels,
@@ -71,9 +72,14 @@ export default function Mailbox() {
         <section className="inbox-pane" aria-label="Inbox messages">
           <Inbox
             {...inbox}
+            error={inbox.error || listError}
             activeId={selectedId ?? openingId ?? undefined}
             updating={updating}
             onOpenMessage={openMessage}
+            onAction={(id, action) => {
+              setListError('')
+              void updateRow(id, action, setListError)
+            }}
           />
         </section>
         <section className={error ? 'reading-pane has-error' : 'reading-pane'} aria-label="Reading pane" tabIndex={-1} ref={readingPane}>

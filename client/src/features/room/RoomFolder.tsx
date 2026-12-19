@@ -1,25 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { changeLabel, restoreMessage, trashMessage } from '../mail/api'
 import Inbox from '../mail/Inbox'
 import { MailTool } from '../mail/MailIcon'
 import MessageDetail from '../mail/MessageDetail'
 import { gmailUrl } from '../mail/mailPresentation'
-import type { MailFolder, MailSummary } from '../mail/types'
+import type { MailFolder } from '../mail/types'
 import { useInbox } from '../mail/useInbox'
 import { useMessageReader } from '../mail/useMessageReader'
 import type { MoveAction } from '../mail/useMessageReader'
 import { stationForFolder } from './roomLayout'
 import type { Station } from './roomLayout'
 import FolderTools from './FolderTools'
-import MailHeading from './MailHeading'
+import MailNavigation from './MailNavigation'
+import type { MailNavigationProps } from './MailNavigation'
 
 type RoomFolderProps = {
   folder: MailFolder
   title: string
   labelId?: string
   onTask: (station: Station) => void
-  panelActions: ReactNode
+  navigation: MailNavigationProps
   onFolders?: () => void
 }
 
@@ -30,7 +30,7 @@ const moveNotices = {
   restore: 'Restored from Trash.',
 }
 
-export default function RoomFolder({ folder, title, labelId, onTask, panelActions, onFolders }: RoomFolderProps) {
+export default function RoomFolder({ folder, title, labelId, onTask, navigation, onFolders }: RoomFolderProps) {
   const [filter, setFilter] = useState({ unread: false, search: '' })
   const { unread, search } = filter
   const page = useInbox(folder, unread, labelId, search)
@@ -54,11 +54,18 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
         page.removeMessage(id)
       }
     },
-    onLabels: (id, ids) => {
-      onTask('organizer')
+    onLabels: (id, ids, source) => {
+      if (source === 'reader') onTask('organizer')
       page.syncLabels(id, ids)
+      const noLongerMatches = (unread && !ids.includes('UNREAD')) ||
+        (labelId && !ids.includes(labelId)) || (folder === 'starred' && !ids.includes('STARRED'))
+      if (source === 'row') {
+        if (noLongerMatches) page.removeMessage(id)
+        else if (search) page.reloadPage()
+        return
+      }
       // Let people finish reading before a filter removes the current row.
-      if (unread || labelId || search || folder === 'starred') changed.current = true
+      if (noLongerMatches || search) changed.current = true
     },
     onClose: () => {
       if (changed.current) page.reloadPage()
@@ -99,23 +106,8 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
     return reader.openMessage(id)
   }
 
-  async function toggleStar(message: MailSummary) {
-    setBusy(true)
-    setError('')
-    try {
-      const { labelIds } = await changeLabel(message.id, 'STARRED', !message.starred)
-      page.syncLabels(message.id, labelIds)
-      if (folder === 'starred' && !labelIds.includes('STARRED')) page.removeMessage(message.id)
-      else if (search) page.reloadPage()
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not change star.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function undoMove() {
-    if (!move || busy) return
+    if (!move || locked) return
     setBusy(true)
     setError('')
     try {
@@ -144,16 +136,23 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
         onFolders()
       }
     }}>
+      <MailNavigation {...navigation} onCurrent={onFolders ?? (() => {
+        if (reading && !locked) reader.closeMessage()
+        else if (!reading) listPane.current?.scrollTo(0, 0)
+      })} />
       <div className="folder-list" hidden={reading}>
-        <MailHeading title={title} back={onFolders}>
-          <MailTool icon="refresh" label="Refresh" busy={page.loading || locked} onClick={() => {
-            listPane.current?.scrollTo(0, 0)
-            onTask(stationForFolder(folder))
-            page.refreshInbox()
-          }} />
-          {panelActions}
-        </MailHeading>
-        <FolderTools title={title} {...filter} disabled={locked} filter={(nextUnread, query) => {
+        {onFolders && (
+          <div className="folder-heading">
+            <MailTool icon="back" label="All folders" onClick={onFolders} />
+            <h1 title={title}>{title}</h1>
+          </div>
+        )}
+        <FolderTools title={title} {...filter} disabled={locked} loading={page.loading}
+          collapsed={page.collapsed} toggleDensity={page.toggleDensity} onRefresh={() => {
+          listPane.current?.scrollTo(0, 0)
+          onTask(stationForFolder(folder))
+          page.refreshInbox()
+        }} filter={(nextUnread, query) => {
           if (unread === nextUnread && search === query) return
           onTask(stationForFolder(folder))
           setFilter({ unread: nextUnread, search: query })
@@ -165,14 +164,18 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
           <Inbox
             {...page}
             title={title}
-            compact
+            inRoom
+            folder={folder}
             unreadOnly={unread}
             showRecipients={folder === 'sent'}
             emptyMessage={search ? 'No matching messages.' : unread ? undefined :
               folder === 'label' ? 'No mail with this label.' : folder === 'trash' ? 'Trash is empty.' : undefined}
             updating={locked}
             onOpenMessage={open}
-            onStar={toggleStar}
+            onAction={(id, action) => {
+              setError('')
+              void reader.updateRow(id, action, setError)
+            }}
           />
           {page.error && (
             <div className="mail-recovery">
@@ -186,7 +189,7 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
         {move && (
           <div className="move-notice" role="status">
             {moveNotices[move.action]}
-            <button type="button" disabled={busy} onClick={undoMove}>Undo</button>
+            <button type="button" disabled={locked} onClick={undoMove}>Undo</button>
             <MailTool icon="close" label="Dismiss" onClick={() => setMove(undefined)} />
           </div>
         )}
@@ -207,7 +210,6 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
               onLabelChange={(id, applied) => void reader.updateMessage({ id, applied })}
               folderName={title}
               folder={folder}
-              panelActions={panelActions}
               pager={index >= 0 && messages.length > 1 && (
                 <div className="letter-pager">
                   <MailTool icon="previous" label="Previous message" disabled={index === 0} busy={locked}
@@ -222,8 +224,7 @@ export default function RoomFolder({ folder, title, labelId, onTask, panelAction
             <>
               <header className="letter-toolbar">
                 <MailTool icon="back" label={`Back to ${title}`} onClick={reader.closeMessage} />
-                <span className="mail-spacer" />
-                {panelActions}
+                Back to {title}
               </header>
               {reader.error && (
                 <>

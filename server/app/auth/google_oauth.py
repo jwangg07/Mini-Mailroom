@@ -14,6 +14,7 @@ from requests.exceptions import RequestException
 
 from app.auth.models import PendingLogin, User
 from app.config import Settings
+from integrations.google.photos import CONTACT_PHOTOS_SCOPE, google_photo_url
 
 SCOPES = [
     "openid",
@@ -33,7 +34,7 @@ class GoogleOAuth:
         self.settings = settings
         self.get_secret = get_secret
 
-    def make_flow(self, verifier: str) -> Flow:
+    def make_flow(self, verifier: str, contact_photos: bool = False) -> Flow:
         return Flow.from_client_config(
             {
                 "web": {
@@ -43,15 +44,20 @@ class GoogleOAuth:
                     "token_uri": "https://oauth2.googleapis.com/token",
                 }
             },
-            scopes=SCOPES,
+            scopes=[*SCOPES, CONTACT_PHOTOS_SCOPE] if contact_photos else SCOPES,
             redirect_uri=self.settings.google_redirect_uri,
             code_verifier=verifier,
         )
 
     def authorization_url(
-        self, state: str, verifier: str, nonce: str, reconnect: bool
+        self,
+        state: str,
+        verifier: str,
+        nonce: str,
+        reconnect: bool,
+        contact_photos: bool = False,
     ) -> str:
-        flow = self.make_flow(verifier)
+        flow = self.make_flow(verifier, contact_photos)
         url, _ = flow.authorization_url(
             state=state,
             nonce=nonce,
@@ -63,7 +69,7 @@ class GoogleOAuth:
     def exchange(self, code: str, attempt: PendingLogin) -> tuple[User, Credentials]:
         stage = "flow_setup"
         try:
-            flow = self.make_flow(attempt.verifier)
+            flow = self.make_flow(attempt.verifier, attempt.contact_photos)
             stage = "token_exchange"
             flow.fetch_token(code=code, timeout=15)
             stage = "id_token_verification"
@@ -75,12 +81,20 @@ class GoogleOAuth:
             stage = "identity_claims"
             if claims.get("nonce") != attempt.nonce or not claims.get("email_verified"):
                 raise ValueError("Unverified identity")
-            user = {
+            user: User = {
                 "id": claims["sub"],
                 "email": claims["email"],
                 "name": claims.get("name", claims["email"]),
             }
-            return user, flow.credentials
+            if picture := google_photo_url(claims.get("picture")):
+                user["picture"] = picture
+            credentials = flow.credentials
+            granted = credentials.granted_scopes
+            if granted is None:
+                granted = credentials.scopes or []
+            if attempt.contact_photos and CONTACT_PHOTOS_SCOPE in granted:
+                user["contactPhotos"] = True
+            return user, credentials
         except (
             GoogleAuthError,
             OAuth2Error,

@@ -40,7 +40,7 @@ def test_creation_is_lazy(monkeypatch):
 
 
 def test_writes_use_distinct_keys_integer_ttl_and_no_overwrite(store, table):
-    store.save_oauth("state", PendingLogin("verifier", "nonce", 601.5, True))
+    store.save_oauth("state", PendingLogin("verifier", "nonce", 601.5, True, True))
     store.save_session("session", Session({"id": "user"}, 28801.5))
     oauth, session = [call.kwargs for call in table.put_item.call_args_list]
     assert oauth["Item"] == {
@@ -49,6 +49,7 @@ def test_writes_use_distinct_keys_integer_ttl_and_no_overwrite(store, table):
         "nonce": "nonce",
         "expires_at": 601,
         "return_to_dev": True,
+        "contact_photos": True,
     }
     assert session["Item"] == {
         "pk": session_key("session"),
@@ -184,3 +185,17 @@ def test_conditional_consume_with_real_sdk_serialization(monkeypatch):
         assert store.consume_oauth("state", 1) == PendingLogin("v", "n", 601)
         assert store.consume_oauth("state", 1) is None
         stub.assert_no_pending_responses()
+
+
+def test_oauth_consumption_keeps_requested_photo_permission(store, table):
+    table.delete_item.return_value = {
+        "Attributes": {
+            "verifier": "v",
+            "nonce": "n",
+            "expires_at": 601,
+            "contact_photos": True,
+        }
+    }
+    assert store.consume_oauth("state", 1) == PendingLogin(
+        "v", "n", 601, contact_photos=True
+    )

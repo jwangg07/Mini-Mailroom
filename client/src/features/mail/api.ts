@@ -74,6 +74,10 @@ export function getInlineImages(id: string, attachmentIds: string[], signal: Abo
   )
 }
 
+export function getContactPhotos(addresses: string[]) {
+  return postMail<Record<string, string>>('/api/mail/contact-photos', { addresses })
+}
+
 export function changeLabel(id: string, labelId: string, applied: boolean) {
   return postMail<{ labelIds: string[] }>(
     `/api/mail/messages/${encodeURIComponent(id)}/labels`,

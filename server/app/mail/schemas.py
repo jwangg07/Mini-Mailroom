@@ -23,6 +23,15 @@ class MailSearch(BaseModel):
     page_token: str = Field(default="", max_length=2048)
 
 
+class ContactPhotoRequest(BaseModel):
+    addresses: list[
+        Annotated[
+            str,
+            StringConstraints(max_length=254, pattern=r"^[^\s<>,@]+@[^\s<>,@]+$"),
+        ]
+    ] = Field(min_length=1, max_length=20)
+
+
 class InlineImageRequest(BaseModel):
     attachment_ids: list[
         Annotated[

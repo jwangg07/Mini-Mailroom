@@ -1,4 +1,5 @@
 import type { User } from './types'
+import { MailAvatar } from '../mail/MailAvatar'
 import './auth.css'
 
 type AccountPanelProps = {
@@ -29,9 +30,7 @@ export default function AccountPanel({
         </div>
         <details className="account-menu">
           <summary>
-            <span className="account-avatar" aria-hidden="true">
-              {(user.name || user.email).trim().charAt(0).toUpperCase()}
-            </span>
+            <MailAvatar header={user.email} />
             <span className="account-address">{user.email}</span>
             <span className="sr-only"> Account menu</span>
           </summary>

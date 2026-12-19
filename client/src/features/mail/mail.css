@@ -108,39 +108,40 @@
 }
 
 .message-list {
+  --gutter: var(--panel-gutter, 14px);
+  --row-tool-size: 32px;
+  --row-end: calc(var(--gutter) - 7px);
   list-style: none;
   margin: 0;
   padding: 0;
+  container-type: inline-size;
+}
+
+.message-item {
+  position: relative;
+  border-bottom: 1px solid var(--mail-border);
 }
 
 .message-row {
+  position: relative;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'sender date' 'subject subject' 'snippet snippet';
-  gap: 3px 8px;
-  padding: 12px 16px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  grid-template-areas: 'avatar sender date' 'avatar subject subject' 'avatar snippet snippet';
+  align-items: center;
+  gap: 2px 14px;
+  padding: 14px var(--gutter);
+  line-height: 1.4;
   border: 0;
-  border-bottom: 1px solid var(--mail-border);
-  border-left: 3px solid transparent;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.message-row:hover {
-  background: #f0f3eb;
-}
-
-.message-row[aria-current] {
-  border-left-color: #477350;
-  background: #e8efe4;
-}
-
-.message-row:focus-visible {
-  outline-offset: -3px;
-}
+.message-row[aria-current] { background: #edf2f8; }
+.message-row:focus-visible { outline-offset: -3px; }
+.message-row .mail-avatar { grid-area: avatar; }
 
 .message-from,
 .message-subject,
@@ -152,8 +153,8 @@
 
 .message-from {
   grid-area: sender;
-  font-size: 13px;
-  color: var(--mail-text-muted);
+  font-size: 14px;
+  font-weight: 550;
 }
 
 .message-subject {
@@ -161,21 +162,141 @@
   font-size: 14px;
 }
 
-.unread .message-subject,
-.unread .message-from {
-  font-weight: 700;
-}
-
 .message-snippet {
   grid-area: snippet;
+  min-height: 1lh;
   font-size: 13px;
   color: var(--mail-text-muted);
 }
+
+.message-snippet,
+.message-subject { margin-right: var(--row-tool-size); }
 
 .message-date {
   grid-area: date;
   font-size: 12px;
   color: var(--mail-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.unread .message-subject,
+.unread .message-from { font-weight: 700; }
+
+.message-row.unread::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--gutter) + 30px);
+  top: calc(50% - 19px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3e6da8;
+  box-shadow: 0 0 0 2px var(--paper, white);
+}
+
+.row-tools {
+  position: absolute;
+  right: var(--row-end);
+  bottom: 8px;
+  display: flex;
+  flex-direction: row-reverse;
+  color: #525b67;
+}
+
+.row-tools .mail-tool {
+  width: var(--row-tool-size);
+  height: var(--row-tool-size);
+}
+
+.row-tools .mail-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.row-tools .row-more { display: none; }
+
+.quick-actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 6px;
+  background: #f1f3f5;
+}
+
+/* Invisible buttons can still receive keyboard focus. Reveal the entire
+   group before an action is reached, without taking space from the preview. */
+.message-item:has(:focus-visible, [data-open='true']) .quick-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.message-item:has(:focus-visible, [data-open='true']) .message-date {
+  visibility: hidden;
+  min-width: calc(3 * var(--row-tool-size) - 8px);
+}
+
+.message-item:has(:focus-visible, [data-open='true']) .message-row {
+  background: #f1f3f5;
+}
+
+@media (hover: hover) {
+  .message-item:hover .quick-actions { opacity: 1; pointer-events: auto; }
+  .message-item:hover .message-date {
+    visibility: hidden;
+    min-width: calc(3 * var(--row-tool-size) - 8px);
+  }
+  .message-item:hover .message-row { background: #f1f3f5; }
+}
+
+.message-list[data-collapsed='true'] .message-row {
+  grid-template-columns: minmax(0, 27%) minmax(0, 1fr) 88px;
+  grid-template-areas: 'sender subject date';
+  gap: 12px;
+  min-height: 43px;
+  padding: 7px calc(var(--gutter) + 33px) 7px calc(var(--gutter) + 13px);
+}
+
+.message-list[data-collapsed='true'] .unread::before {
+  top: calc(50% - 3px);
+  left: var(--gutter);
+  width: 6px;
+  height: 6px;
+}
+
+.message-list[data-collapsed='true'] .message-subject { margin-right: 0; }
+.message-list[data-collapsed='true'] .row-tools { bottom: calc(50% - var(--row-tool-size) / 2); }
+.message-list[data-collapsed='true'] .quick-actions { right: 100%; bottom: 0; }
+
+@container (max-width: 485px) {
+  .message-row { column-gap: 10px; }
+  .message-list[data-collapsed='true'] .message-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'sender date' 'subject subject';
+    gap: 1px 4px;
+    min-height: 58px;
+    padding: 9px var(--gutter) 9px calc(var(--gutter) + 13px);
+  }
+  .message-list[data-collapsed='true'] .unread::before { top: 16px; }
+  .message-list[data-collapsed='true'] .row-tools { bottom: 1px; }
+  .message-list[data-collapsed='true'] .row-tools .mail-tool { height: 28px; }
+  .message-list[data-collapsed='true'] .quick-actions { bottom: 100%; right: 0; }
+  .message-list[data-collapsed='true'] .message-subject { margin-right: var(--row-tool-size); }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .row-tools .row-more { display: inline-grid; }
+  .message-subject,
+  .message-snippet { margin-right: calc(2 * var(--row-tool-size)); }
+  @container (min-width: 486px) {
+    .message-list[data-collapsed='true'] .message-row { padding-right: calc(var(--gutter) + 65px); }
+  }
+  @container (max-width: 485px) {
+    .message-list[data-collapsed='true'] .message-subject { margin-right: calc(2 * var(--row-tool-size)); }
+  }
 }
 
 .reading-pane:focus {

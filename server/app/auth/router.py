@@ -54,7 +54,12 @@ def create_auth_router(
         return response
 
     @router.get("/auth/google/login")
-    def login(request: Request, reconnect: bool = False, return_to_dev: bool = False):
+    def login(
+        request: Request,
+        reconnect: bool = False,
+        return_to_dev: bool = False,
+        contact_photos: bool = False,
+    ):
         if not settings.google_client_id or not (
             settings.google_client_secret_arn
             or settings.google_client_secret.get_secret_value()
@@ -64,10 +69,16 @@ def create_auth_router(
             store, "login", request_source(request), settings.login_requests_per_minute
         )
         state, verifier, nonce = (secrets.token_urlsafe(32) for _ in range(3))
-        url = oauth.authorization_url(state, verifier, nonce, reconnect)
+        url = oauth.authorization_url(state, verifier, nonce, reconnect, contact_photos)
         store.save_oauth(
             state,
-            PendingLogin(verifier, nonce, int(time.time()) + LOGIN_TTL, return_to_dev),
+            PendingLogin(
+                verifier,
+                nonce,
+                int(time.time()) + LOGIN_TTL,
+                return_to_dev,
+                contact_photos,
+            ),
         )
         response = RedirectResponse(url, 303)
         set_cookie(response, state_name, state, LOGIN_TTL)

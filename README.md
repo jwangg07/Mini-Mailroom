@@ -15,15 +15,23 @@ for local setup, AWS configuration, and a signed-in smoke test.
 
 ## Read and organize mail
 
-<img src="docs/mail-inbox.png" width="48%" alt="Inbox with sender stamps, unread dots, stars, dates and search" /> <img src="docs/mail-reader.png" width="48%" alt="Open letter with a compact toolbar, labels and Reply" />
+<img src="docs/mail-inbox.png" width="48%" alt="Inbox with mailbox navigation, search and quick actions" /> <img src="docs/mail-reader.png" width="48%" alt="Open message with labels, Reply and the same mailbox navigation" />
 
-- **Inbox** shows recent mail. Type a name, phrase or Gmail query such as
-  `from:maya@example.com` in the search field and press Enter. Search stays
+- **Navigation** stays at the top of the mail panel. Open any piece of mail
+  furniture, then switch between Inbox, Sent, Trash, Folders and Compose.
+  **Folders** also lists Starred, Archive, Gmail labels and a shortcut to Dot.
+- **Search** by typing a name, phrase or Gmail query such as
+  `from:maya@example.com` and pressing Enter. Search stays
   within the current folder and works with the Unread filter.
-- **Organizer** opens Starred, Archive, other folders and your Gmail labels.
-  The star beside a message works without opening it.
-- **Reading** keeps mail unread until you mark it read. Select the recipient
-  line to check full addresses. Hover over an action for its name. Use the
+- **Collapse messages** beside Refresh hides pictures and previews in the
+  [compact view](docs/mail-compact.png). Use **Expand messages** to restore
+  the default layout. The browser remembers this choice across folders.
+- **Quick actions** appear when you hover over a row, tab to it, or tap the
+  three dots on a touch screen. Archive, move to Trash or change the read
+  status from the Inbox. Select the star to keep a message in Starred.
+- **Reading** marks an unread message as read when it opens. Use **Mark as
+  unread** to flag it for later. Select the recipient line to check full
+  addresses. Hover over an action for its name. Use the
   arrows at the bottom to read through the current page. Escape goes back
   one level. On desktop, expand the panel to give a wide email more room.
 - **HTML mail** has a plain-text view. Expand the paperclip to see file names
@@ -91,6 +99,11 @@ Requirements: Node.js 24, Python 3.11.1, and
    Enable the Gmail API in your
    Google Cloud project. Use **Reconnect Gmail** if an older grant lacks mail
    access or a refresh token. Sign out disconnects Gmail and ends your app sessions on all devices.
+
+For optional sender photos, enable the **People API** in the same Google Cloud
+project and add `https://www.googleapis.com/auth/contacts.readonly` to the
+OAuth consent configuration. In the room, open the account menu and choose
+**Use Google contact photos**. Finish any drafts before reconnecting.
 
 Use `localhost` for both servers and in your browser, rather than mixing it with
 `127.0.0.1`: the OAuth state cookie must return on the same hostname. Vite proxies
@@ -201,22 +214,27 @@ Locally, a plain `GOOGLE_CLIENT_SECRET` from `.env` still works when no ARN is c
 
 ## OAuth scope and current limits
 
-The app requests `openid`, email, profile, and `gmail.modify`. The broader Gmail
-permission is retained for planned mailbox features. It uses Google's
+The app requests `openid`, email, profile, and `gmail.modify`. Gmail access covers
+reading, organizing, moving and sending mail. It uses Google's
 [web-server OAuth flow](https://developers.google.com/identity/protocols/oauth2/web-server)
 with PKCE, one-time browser-bound state, nonce validation, and verified ID tokens.
 The Google secret and tokens remain server-side. Gmail credentials are encrypted
 per user and stored separately from browser sessions; access tokens refresh when
 needed. The browser holds only an opaque HttpOnly, SameSite session cookie.
 
+The signed-in account can display its Google profile picture. Gmail message
+headers do not include sender photos. Only **Use Google contact photos** requests
+`contacts.readonly`. With permission, Mini Mailroom looks for matching email
+addresses and pictures in up to 3,000 saved Google Contacts per lookup. Missing
+or inaccessible photos use a person icon. Contact results stay in memory.
+
 Sessions last eight hours and persist across backend instances when DynamoDB is
 configured. Inbox lists use 20 messages per page. Opening a message shows its HTML
 in a sandboxed preview or displays its plain text. Embedded images and remote
 images served over HTTPS load automatically in the preview.
-Sending supports one recipient and a plain-text body. Attachment downloads and
-search remain future work. The single Sign out
-action revokes the Google grant,
-removes stored access, and invalidates all of that user's sessions. Failures are
+Sending supports one recipient and a plain-text body. Open attachments in Gmail.
+Signing out revokes the Google grant, removes stored access, and invalidates
+all of that user's sessions. Failures are
 reported as incomplete, with the session and credentials preserved for retry.
 You must reconnect Gmail next time. If the session or credentials already expired,
 the UI directs the user to Google Account connections to remove any remaining grant.
@@ -252,6 +270,10 @@ npm.cmd test
 npm.cmd run build
 npm.cmd run lint
 ```
+
+For browser checks, run `npx playwright install chromium` once in `client`,
+then `npm run test:browser`. Set `CHROMIUM_PATH` to use an existing Chromium
+executable. These tests run a local client with a simulated mailbox.
 
 Security scanning remains a separate maintenance task; CodeBuild runs tests, lint,
 and smoke checks. See the security guide for known image findings before release.

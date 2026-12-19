@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "node --test",
+    "test:browser": "playwright test",
     "room:export": "node art/room/export.mjs",
     "room:test": "node --test art/room/room.test.mjs",
     "preview": "vite preview"
@@ -19,6 +20,7 @@
     "react-markdown": "^10.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

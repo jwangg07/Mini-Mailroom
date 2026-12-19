@@ -16,6 +16,7 @@ from app.auth.store import DynamoDBAuthStore, MemoryAuthStore
 from app.config import Settings
 from integrations.google.client_secret import SecretUnavailableError
 from integrations.google.credential_vault import CredentialVault
+from integrations.google.photos import CONTACT_PHOTOS_SCOPE
 
 
 @pytest.fixture
@@ -41,21 +42,37 @@ def client():
         yield client
 
 
-def start_login(client, *, return_to_dev=False):
-    response = client.get("/auth/google/login", params={"return_to_dev": return_to_dev})
+def start_login(client, *, return_to_dev=False, contact_photos=False):
+    response = client.get(
+        "/auth/google/login",
+        params={
+            "return_to_dev": return_to_dev,
+            "contact_photos": contact_photos,
+        },
+    )
     assert response.status_code == 303
     return parse_qs(urlsplit(response.headers["location"]).query)
 
 
-def complete_login(client, monkeypatch, *, claims_override=None, return_to_dev=False):
-    params = start_login(client, return_to_dev=return_to_dev)
+def complete_login(
+    client,
+    monkeypatch,
+    *,
+    claims_override=None,
+    return_to_dev=False,
+    contact_photos=False,
+    granted_scopes=None,
+):
+    params = start_login(
+        client, return_to_dev=return_to_dev, contact_photos=contact_photos
+    )
     flow = Mock(
         credentials=SimpleNamespace(
             id_token="private-id-token",
             token="private-access-token",
             refresh_token="private-refresh-token",
             expiry=None,
-            granted_scopes=None,
+            granted_scopes=granted_scopes,
             scopes=auth.SCOPES,
         )
     )
@@ -85,11 +102,49 @@ def test_authorization_uses_configured_scopes_pkce_and_private_cookie(client):
     assert params["redirect_uri"] == ["http://localhost:8000/auth/google/callback"]
     assert params["code_challenge_method"] == ["S256"]
     assert set(params["scope"][0].split()) == set(auth.SCOPES)
+    assert CONTACT_PHOTOS_SCOPE not in auth.SCOPES
     assert params["nonce"] and params["state"]
     assert "test-secret" not in response.headers["location"]
     assert "HttpOnly" in response.headers["set-cookie"]
     assert "SameSite=lax" in response.headers["set-cookie"]
     assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    "requested,granted", [(True, True), (True, False), (False, True)]
+)
+def test_contact_photos_require_opt_in_and_grant(
+    client, monkeypatch, requested, granted
+):
+    picture = "https://lh3.googleusercontent.com/example=s96-c"
+    scopes = [*auth.SCOPES, CONTACT_PHOTOS_SCOPE] if granted else auth.SCOPES
+    response, params, _ = complete_login(
+        client,
+        monkeypatch,
+        claims_override={"picture": picture},
+        contact_photos=requested,
+        granted_scopes=scopes,
+    )
+    assert response.headers["location"] == "http://localhost:5173/"
+    assert (CONTACT_PHOTOS_SCOPE in params["scope"][0].split()) is requested
+    assert (
+        auth.Flow.from_client_config.call_args.kwargs["scopes"]
+        == params["scope"][0].split()
+    )
+    user = client.get("/auth/me").json()["user"]
+    assert user["picture"] == picture
+    assert user.get("contactPhotos", False) is (requested and granted)
+
+
+def test_profile_picture_requires_a_google_photo_host(client, monkeypatch):
+    complete_login(
+        client,
+        monkeypatch,
+        claims_override={
+            "picture": "https://lh3.googleusercontent.com.unsafe.example/pixel",
+        },
+    )
+    assert "picture" not in client.get("/auth/me").json()["user"]
 
 
 def test_missing_configuration_redirects_with_safe_error():

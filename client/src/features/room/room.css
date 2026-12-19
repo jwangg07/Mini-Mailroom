@@ -12,6 +12,7 @@
   row-gap: 12px;
   align-items: center;
   height: 100svh;
+  overflow: clip;
   padding: var(--room-padding);
   background: var(--room-backdrop);
   color: var(--ink);
@@ -38,19 +39,22 @@
   align-self: stretch;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #607096 var(--room-backdrop);
+  overflow: clip;
   container-type: size;
 }
 
 .room-stage-content {
   --available-size: min(100cqw, 100cqh, 1000px);
-  --scene-size: calc(var(--room-fit, var(--available-size)) * var(--room-zoom));
+  --room-fit: var(--available-size);
+  /* The artwork occupies pixels 19–230 by 18–220 of a 250px square.
+     Split the remaining safe space between the two zoom-in steps. */
+  --largest: min(114cqw, 114cqh, var(--room-fit) * 1.4);
+  --scene-size: calc(var(--room-fit) * (1 + min(0, var(--zoom-step)) * .2)
+    + (var(--largest) - var(--room-fit)) * max(0, var(--zoom-step)) / 2);
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  inline-size: max(100%, var(--scene-size));
-  block-size: max(100%, var(--scene-size));
+  block-size: 100%;
 }
 
 @supports (width: round(down, 400px, 250px)) {

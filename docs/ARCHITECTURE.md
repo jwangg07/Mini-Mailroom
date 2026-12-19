@@ -45,14 +45,17 @@ hooks own their state and requests. Only `application.py` assembles backend obje
 
 ## Load the inbox and open a message
 
-1. [`RoomFolder`](../client/src/features/room/RoomFolder.tsx) coordinates
+1. Furniture and [`MailNavigation`](../client/src/features/room/MailNavigation.tsx)
+   open the same mailbox destinations. The compose form and reply drafts stay
+   mounted across switches. [`RoomFolder`](../client/src/features/room/RoomFolder.tsx) coordinates
    [`Inbox`](../client/src/features/mail/Inbox.tsx) and
    [`MessageDetail`](../client/src/features/mail/MessageDetail.tsx).
    [`Mailbox`](../client/src/features/mail/Mailbox.tsx) shares these components
    on `/dev`. The list stays mounted while reading so going back restores
    scroll position and focus.
 2. [`useInbox`](../client/src/features/mail/useInbox.ts) owns the current page,
-   refresh, loading and errors. It keeps a history of Gmail page tokens for the
+   refresh, loading, errors and the expanded or compact layout. Only the layout
+   preference is saved to local storage. It keeps a history of Gmail page tokens for the
    selected folder, label, query and unread filter. Changing any of these resets
    pagination and cancels the previous request. The
    [mail API functions](../client/src/features/mail/api.ts) call
@@ -81,10 +84,27 @@ hooks own their state and requests. Only `application.py` assembles backend obje
    referrer. If the host cannot serve the image over HTTPS, the image stays
    unavailable. For the text view, the reader prefers the original plain part
    and falls back to extracting text from a sanitized copy of the HTML.
-6. Stars, read status, custom labels and archiving use Gmail label changes.
-   The reader updates the list from the returned labels. It rechecks filtered
+6. After a successful open, the reader removes `UNREAD` with a separate
+   `POST /api/mail/messages/{id}/labels` if needed. Failed or cancelled loads
+   leave read status alone. All GET routes remain read-only. Quick actions
+   and reader tools share the same label and move operations. The reader
+   updates the list from the returned labels. It rechecks filtered
    results when you go back. Trash and restore use Gmail's trash and untrash
    operations. Undo applies the inverse move and reloads the current page.
+
+## Profile and contact photos
+
+The verified Google ID token may supply the signed-in user's picture.
+The separate **Use Google contact photos** flow requests `contacts.readonly`
+and binds that choice to the pending sign-in. The API checks the session
+preference and the credential's granted scopes before calling the People API.
+
+[`MailAvatar`](../client/src/features/mail/MailAvatar.tsx) batches at most 20
+addresses per `POST /api/mail/contact-photos`, keeping addresses out of URLs.
+The server requests only email addresses and photo fields for up to three
+pages of 1,000 contacts. It returns matching, non-default Google-hosted HTTPS
+pictures. The client reuses matches in memory for the current account.
+The mailbox stays usable while photos load or if lookup fails.
 
 ## Send email
 

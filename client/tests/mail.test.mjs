@@ -1,20 +1,63 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { photoLookup } from '../src/features/mail/contactPhotos.ts'
 import {
   correspondent, displayDate, fileSize, gmailUrl, snippetText, splitQuote, textLinks,
 } from '../src/features/mail/mailPresentation.ts'
 
-test('name stamps handle bare mailboxes, quoted names and Unicode', () => {
+test('correspondents handle bare mailboxes, quoted names and Unicode', () => {
   const tag = correspondent('"Müller, Léa" <lea@example.com>')
   assert.equal(tag.name, 'Müller, Léa')
   assert.equal(tag.address, 'lea@example.com')
-  assert.equal(tag.initial, 'M')
   assert.equal(tag.tone, correspondent('"Müller, Léa" <work@example.com>').tone)
   assert.equal(correspondent(' <one@example.com> ').name, 'one@example.com')
-  assert.equal(correspondent('').initial, '?')
-  assert.equal(correspondent('🌻 Sun <sun@example.com>').initial, '🌻')
+  assert.equal(correspondent('one@example.com').address, 'one@example.com')
+  assert.equal(correspondent('').address, undefined)
+  assert.equal(correspondent('🌻 Sun <sun@example.com>').name, '🌻 Sun')
   const group = 'A <first@example.com>, B <second@example.com>'
   assert.equal(correspondent(group).name, group)
+  assert.equal(correspondent(group).address, undefined)
+})
+
+test('account pictures work without sending any addresses to the contacts API', async () => {
+  const picture = 'https://lh3.googleusercontent.com/me'
+  const load = assert.fail
+  const lookup = photoLookup({ email: 'me@example.com', picture }, load)
+  assert.equal(await lookup('ME@example.com'), picture)
+  assert.equal(lookup('friend@example.com'), undefined)
+  assert.equal(photoLookup(null, load)('me@example.com'), undefined)
+})
+
+test('contact lookups coalesce and cache only within an opted-in account', async () => {
+  const friend = 'friend@example.com'
+  const url = 'https://lh3.googleusercontent.com/photo'
+  const calls = []
+  const lookup = photoLookup({ email: 'me@example.com', contactPhotos: true }, async addresses => {
+    calls.push(addresses)
+    return { [friend]: url }
+  })
+  assert.equal(lookup('Name <friend@example.com>'), undefined)
+  assert.equal(lookup('x'.repeat(255) + '@example.com'), undefined)
+  const results = await Promise.all([
+    lookup(friend), lookup(friend.toUpperCase()),
+    ...Array.from({ length: 20 }, (_, i) => lookup(`other${i}@example.com`)),
+  ])
+  assert.deepEqual(results.slice(0, 3), [url, url, undefined])
+  assert.equal(await lookup(friend), url)
+  assert.equal(await lookup('other0@example.com'), undefined)
+  assert.deepEqual(calls.map(group => group.length), [20, 1])
+  assert.equal(await photoLookup({ email: 'other@example.com', contactPhotos: true },
+    async () => ({}))(friend), undefined)
+})
+
+test('a photo service failure leaves the icon in place and allows a later retry', async () => {
+  let attempts = 0
+  const lookup = photoLookup({ email: 'me@example.com', contactPhotos: true }, async ([address]) => {
+    if (!attempts++) throw new Error('Unavailable')
+    return { [address]: 'https://lh3.googleusercontent.com/friend' }
+  })
+  assert.equal(await lookup('friend@example.com'), undefined)
+  assert.equal(await lookup('friend@example.com'), 'https://lh3.googleusercontent.com/friend')
 })
 
 test('local dates distinguish today, older mail and invalid headers', () => {

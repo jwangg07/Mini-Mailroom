@@ -4,7 +4,7 @@ import ComposeForm from '../mail/ComposeForm'
 import type { ComposeFormHandle } from '../mail/ComposeForm'
 import { MailTool } from '../mail/MailIcon'
 import { ReplyProvider } from '../mail/ReplyBox'
-import MailHeading from './MailHeading'
+import MailNavigation from './MailNavigation'
 import { useAssistantSheet } from './assistantModel'
 import RoomAssistant from './RoomAssistant'
 import RoomArtwork from './RoomArtwork'
@@ -24,7 +24,8 @@ import './roomMail.css'
 
 type Session = ReturnType<typeof useSession>
 type MailStation = Exclude<Station, 'assistant'>
-const zoomLevels = [0.8, 1, 1.2, 1.4]
+const minZoom = -1
+const maxZoom = 2
 
 const introductions = {
   inbox: 'Read, star, and reply to your mail from the inbox shelf.',
@@ -56,7 +57,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
   const picture = useRoomPicture(appearance)
   const live = useRoomPicture(appearance, undefined, true)
   const sheet = useAssistantSheet(appearance.furnitureColors['seated-assistant'])
-  const [zoomStep, setZoomStep] = useState(1)
+  const [zoomStep, setZoomStep] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const panelRef = useRef<HTMLElement>(null)
   const composeForm = useRef<ComposeFormHandle>(null)
@@ -93,14 +94,15 @@ export default function IsometricMailroom({ session }: { session: Session }) {
   }
 
   function toggleStation(station: Station) {
+    if (active === station) closePanel()
+    else navigate(station)
+  }
+
+  function navigate(station: Station) {
     if (station === 'assistant') {
       startTask(station)
       setAssistantStarted(true)
       setAssistantOpen(true)
-      return
-    }
-    if (active === station) {
-      closePanel()
       return
     }
     setActive(station)
@@ -115,6 +117,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
       <MailTool icon="close" label="Close panel" onClick={closePanel} />
     </>
   )
+  const navigation = active && { active, onNavigate: navigate, panelActions }
 
   const signIn = !userId && (
     <div className="room-panel-scroll room-auth">
@@ -142,9 +145,9 @@ export default function IsometricMailroom({ session }: { session: Session }) {
     >
       <RoomToolbar
         session={session}
-        canZoomOut={zoomStep > 0}
-        canZoomIn={zoomStep < zoomLevels.length - 1}
-        onZoom={(direction) => setZoomStep((step) => Math.max(0, Math.min(zoomLevels.length - 1, step + direction)))}
+        canZoomOut={zoomStep > minZoom}
+        canZoomIn={zoomStep < maxZoom}
+        onZoom={(direction) => setZoomStep((step) => Math.max(minZoom, Math.min(maxZoom, step + direction)))}
         showLabels={appearance.showLabels}
         onToggleLabels={() => setAppearance(current => ({ ...current, showLabels: !current.showLabels }))}
         onSettings={() => {
@@ -158,7 +161,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         task={task}
         sheet={sheet}
         showLabels={appearance.showLabels}
-        zoom={zoomLevels[zoomStep]}
+        zoomStep={zoomStep}
         onToggle={toggleStation}
         registerButton={(station, button) => {
           if (button) buttons.current[station] = button
@@ -173,17 +176,17 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         tabIndex={-1}
         hidden={!mailPanelOpen}
       >
-        {mailPanelOpen && (!userId || active === 'compose') && (
-          <MailHeading title={title}>{panelActions}</MailHeading>
+        {navigation && (!userId || active === 'compose') && (
+          <MailNavigation {...navigation} />
         )}
         {active && !userId && (session.loading ? signIn : <GuestPanel station={active} appearance={appearance} />)}
         {userId && (
           <ReplyProvider key={userId}>
-            {directFolder && (
+            {navigation && directFolder && (
               <RoomFolder onTask={onTask} key={directFolder} folder={directFolder}
-                title={stations[directFolder].label} panelActions={panelActions} />
+                title={stations[directFolder].label} navigation={navigation} />
             )}
-            {active === 'organizer' && <RoomOrganizer onTask={onTask} panelActions={panelActions} />}
+            {navigation && active === 'organizer' && <RoomOrganizer onTask={onTask} navigation={navigation} />}
             <div className="room-panel-scroll room-composer" hidden={active !== 'compose'}>
               <ComposeForm key={userId} ref={composeForm} open={active === 'compose'} onSent={() => onTask('sent')} />
             </div>
@@ -205,8 +208,7 @@ export default function IsometricMailroom({ session }: { session: Session }) {
         onUseDraft={(draft) => {
           if (!composeForm.current?.loadDraft(draft)) return false
           setAssistantOpen(false)
-          setActive('compose')
-          startTask('compose')
+          navigate('compose')
           return true
         }}
       />

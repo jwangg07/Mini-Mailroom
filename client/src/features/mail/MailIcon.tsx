@@ -12,6 +12,12 @@ const icons = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   archive: 'M3 4h18v4H3zM5 8v12h14V8m-9 4h4',
   trash: 'M3 6h18m-15 0 1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',
+  compose: 'M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 5l3 3M9 12l9-9a2.12 2.12 0 0 1 3 3l-9 9-4 1z',
+  folder: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  collapseRows: 'M3 9h18M3 15h18M9 3l3 3 3-3M9 21l3-3 3 3',
+  expandRows: 'M3 10h18M3 14h18M9 6l3-3 3 3M9 18l3 3 3-3',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4.5 20a7.5 5 0 0 1 15 0',
   restore: 'M3 5v6h6M3 11a9 9 0 1 1 2 7M12 8v5l3 2',
   label: 'M4 4h8l9 9-8 8-9-9ZM9.5 8.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
   star: 'm12 2.5 3 6.2 6.8 1-4.9 4.8 1.1 6.7-6-3.2-6 3.2 1.1-6.7-4.9-4.8 6.8-1Z',
@@ -31,10 +37,15 @@ export type IconName = keyof typeof icons
 export function MailIcon({ name }: { name: IconName }) {
   return (
     <svg className="mail-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
-      fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3.2 : 1.8} strokeLinecap="round" strokeLinejoin="round">
       <path d={icons[name]} />
     </svg>
   )
+}
+
+export function DensityTool({ collapsed, toggleDensity }: { collapsed: boolean; toggleDensity: () => void }) {
+  return <MailTool icon={collapsed ? 'expandRows' : 'collapseRows'}
+    label={collapsed ? 'Expand messages' : 'Collapse messages'} onClick={toggleDensity} />
 }
 
 type ToolProps = ComponentProps<'button'> & { icon: IconName, label: string, busy?: boolean }

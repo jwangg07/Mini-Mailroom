@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import RoomCharacter from './RoomCharacter'
 import RoomArtwork from './RoomArtwork'
@@ -12,46 +12,24 @@ type RoomSceneProps = {
   sheet: string
   picture: RoomPicture
   showLabels: boolean
-  zoom: number
+  zoomStep: number
   onToggle: (station: Station) => void
   registerButton: (station: Station, button: HTMLButtonElement | null) => void
 }
 
-export default function RoomScene({ active, task, sheet, picture, showLabels, zoom, onToggle, registerButton }: RoomSceneProps) {
+export default function RoomScene({ active, task, sheet, picture, showLabels, zoomStep, onToggle, registerButton }: RoomSceneProps) {
   const [hover, setHover] = useState<Station | null>(null)
   const [focused, setFocused] = useState<Station | null>(null)
   const outline = useRef<HTMLCanvasElement>(null)
-  const stage = useRef<HTMLDivElement>(null)
   const highlighted = focused ?? hover ?? active
-  const visitingBin = task?.station === 'trash'
 
   useEffect(() => {
     if (outline.current) drawStationOutline(outline.current, active, hover, focused)
   }, [active, hover, focused])
 
-  useLayoutEffect(() => {
-    const viewport = stage.current
-    if (!viewport) return
-    const center = () => {
-      const left = (viewport.scrollWidth - viewport.clientWidth) / 2
-      // At maximum zoom the centered viewport can crop the bin and paper toss.
-      const binEdge = viewport.scrollWidth * 0.96 - viewport.clientWidth
-      viewport.scrollTo(
-        visitingBin ? Math.max(left, binEdge) : left,
-        (viewport.scrollHeight - viewport.clientHeight) / 2,
-      )
-    }
-    center()
-    if (zoom <= 1) return
-    // Opening a side panel changes the viewport size without changing the zoom step.
-    const observer = new ResizeObserver(center)
-    observer.observe(viewport)
-    return () => observer.disconnect()
-  }, [zoom, visitingBin])
-
   return (
-    <div className="room-stage" ref={stage} role="group" aria-label="Mailroom furniture">
-      <div className="room-stage-content" style={{ '--room-zoom': zoom } as CSSProperties}>
+    <div className="room-stage" role="group" aria-label="Mailroom furniture">
+      <div className="room-stage-content" style={{ '--zoom-step': zoomStep } as CSSProperties}>
         <div className="room-scene" data-labels={showLabels}>
           <RoomArtwork picture={picture} />
           <canvas
@@ -78,9 +56,6 @@ export default function RoomScene({ active, task, sheet, picture, showLabels, zo
               onFocus={(event) => {
                 if (!event.currentTarget.matches(':focus-visible')) return
                 setFocused(station)
-                event.currentTarget.querySelector('.room-furniture-label')?.scrollIntoView({
-                  block: 'nearest', inline: 'nearest',
-                })
               }}
               onBlur={() => setFocused(null)}
               onClick={() => onToggle(station)}

@@ -62,6 +62,12 @@ export default function RoomToolbar({
             <div className="room-account-actions" id="room-account-actions" popover="auto">
               {user.name && user.name !== user.email && <strong>{user.name}</strong>}
               <span>{user.email}</span>
+              {!user.contactPhotos && (
+                <>
+                  <a href="/auth/google/login?reconnect=true&contact_photos=true">Use Google contact photos</a>
+                  <p>Uses read-only Google Contacts access. Reconnecting clears drafts.</p>
+                </>
+              )}
               <p>Signing out disconnects Gmail and ends your other Mini Mailroom sessions.</p>
               <button
                 type="button"

@@ -4,6 +4,15 @@ import { getInbox } from './api'
 import type { InboxPage, MailFolder } from './types'
 
 const emptyPage: InboxPage = { messages: [], nextPageToken: null }
+const densityKey = 'mini-mailroom.mail-density'
+
+function readCollapsed() {
+  try {
+    return localStorage.getItem(densityKey) === 'collapsed'
+  } catch {
+    return false
+  }
+}
 
 export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?: string, search = '') {
   const scope = JSON.stringify([folder, labelId, unread, search])
@@ -18,6 +27,16 @@ export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?:
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<Error | null>(null)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  function toggleDensity() {
+    setCollapsed(!collapsed)
+    try {
+      localStorage.setItem(densityKey, collapsed ? 'expanded' : 'collapsed')
+    } catch {
+      // The toggle still works when browser storage is disabled.
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -26,7 +45,16 @@ export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?:
       setFailure(null)
       try {
         const data = await getInbox(pageToken, controller.signal, folder, unread, labelId, search)
-        if (!controller.signal.aborted) setResult({ scope, pageToken, page: data })
+        if (controller.signal.aborted) return
+        // Opening the last unread message can empty a later page while
+        // the reader is open. Return to the preceding page in that filter.
+        if (pageToken && !data.messages.length && !data.nextPageToken) {
+          setHistory(current => current.scope === scope && current.tokens.at(-1) === pageToken
+            ? { scope, tokens: current.tokens.slice(0, -1) }
+            : current)
+        } else {
+          setResult({ scope, pageToken, page: data })
+        }
       } catch (reason) {
         if (!controller.signal.aborted) {
           setFailure(reason instanceof Error ? reason : new Error('Could not load messages.'))
@@ -83,5 +111,6 @@ export function useInbox(folder: MailFolder = 'inbox', unread = false, labelId?:
     error: failure?.message ?? '',
     status: failure instanceof HttpError ? failure.status : undefined,
     reloadPage, removeMessage, syncLabels, showOlderMessages, showNewerMessages,
+    collapsed, toggleDensity,
   }
 }

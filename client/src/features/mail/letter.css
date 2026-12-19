@@ -20,7 +20,7 @@
 .mail-tool:hover:not(:disabled),
 .mail-tool[aria-expanded='true'],
 .mail-tool[aria-pressed='true']:not(.star-tool) {
-  background: #92602d21;
+  background: #1e314313;
 }
 
 .mail-tool:disabled,
@@ -30,7 +30,7 @@
 }
 
 .star-tool {
-  color: #8c7861;
+  color: #868b92;
 }
 
 .star-tool[aria-pressed='true'] .mail-icon {
@@ -45,10 +45,6 @@
 .trash-tool:hover:not(:disabled) {
   color: #9d3528;
   background: #bc45341a;
-}
-
-.mail-spacer {
-  flex: 1;
 }
 
 .tool-divider {
@@ -83,42 +79,36 @@
 .empty-mail .mail-icon {
   width: 36px;
   height: 36px;
-  color: #ac7954;
+  color: #718297;
 }
 
-.sender-stamp {
-  --stamp: #ffd9af;
-  --stamp-ink: #854226;
+.mail-avatar {
   display: grid;
   place-items: center;
-  position: relative;
-  width: 40px;
-  height: 44px;
-  color: var(--stamp-ink);
-  font: bold 20px Georgia, 'DejaVu Serif', serif;
-  isolation: isolate;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e8edf4;
+  color: #637794;
 }
 
-.sender-stamp[data-tone='1'] { --stamp: #d3e5c5; --stamp-ink: #365b41; }
-.sender-stamp[data-tone='2'] { --stamp: #f5c9bc; --stamp-ink: #853b36; }
-.sender-stamp[data-tone='3'] { --stamp: #c4e1ea; --stamp-ink: #2c5370; }
-.sender-stamp[data-tone='4'] { --stamp: #ffdf93; --stamp-ink: #78521f; }
-.sender-stamp[data-tone='5'] { --stamp: #e0d2e7; --stamp-ink: #624872; }
+.mail-avatar[data-tone='1'] { background: #e4eee8; color: #537568; }
+.mail-avatar[data-tone='2'] { background: #f5e9e4; color: #946c58; }
+.mail-avatar[data-tone='3'] { background: #e2eef0; color: #4a737b; }
+.mail-avatar[data-tone='4'] { background: #f3eddf; color: #8d7445; }
+.mail-avatar[data-tone='5'] { background: #ece9f3; color: #74688e; }
 
-.sender-stamp::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border: 2px dashed var(--paper, #fffdf8);
-  background: var(--stamp);
-  box-shadow: inset 0 0 0 2px var(--stamp), inset 0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
-  content: '';
+.mail-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* The letter scrolls independently of its action and reply bars. */
 .message-detail {
-  --letter-ink: #30273a;
-  --letter-tint: #f6e9d3;
+  --letter-ink: #252c3b;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -145,13 +135,15 @@
   flex: none;
   justify-content: space-between;
   gap: 4px;
-  padding: 10px 16px;
-  color: #493933;
-  background: var(--letter-tint, #f6e9d3);
+  padding: 9px 16px;
+  color: #434d5c;
+  background: var(--mail-surface);
 }
 
 .letter-toolbar {
   position: relative;
+  justify-content: flex-start;
+  padding-block: 6px;
   z-index: 1;
   border-bottom: 1px solid var(--mail-border);
 }
@@ -170,31 +162,22 @@
 .letter-page {
   max-width: 800px;
   margin-inline: auto;
-  padding: 26px clamp(18px, 5cqw, 42px);
+  padding: 24px clamp(18px, 4cqw, 36px);
 }
 
-.letter-subject,
 .letter-address {
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-
-.letter-subject {
-  justify-content: space-between;
-  margin-bottom: 18px;
+  gap: 12px;
 }
 
 .letter-subject h2 {
-  min-width: 0;
-  margin: 0;
-  font: 700 clamp(23px, 4.8cqw, 31px)/1.23 Georgia, 'DejaVu Serif', serif;
-  letter-spacing: -.035em;
+  margin: 0 0 18px;
+  font-size: clamp(21px, 4.1cqw, 26px);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.025em;
   text-wrap: pretty;
-}
-
-.postmark {
-  flex: none;
 }
 
 .sender-details {
@@ -245,7 +228,7 @@
   margin: 12px 0;
   padding: 10px 14px;
   border-radius: 6px;
-  background: #7d54350f;
+  background: #f3f3ef;
   font-size: 13px;
   line-height: 1.65;
 }
@@ -281,8 +264,8 @@
   gap: 5px;
   padding: 3px 8px;
   border-radius: 4px;
-  color: #385447;
-  background: #e2ead6;
+  color: #344d67;
+  background: #eaf0f6;
   font-size: 12px;
   font-weight: 600;
 }
@@ -298,10 +281,10 @@
   padding: 14px;
   max-height: min(56dvh, 380px);
   overflow: auto;
-  background: #fffaf0;
-  border: 1px solid #be9970;
+  background: var(--mail-surface);
+  border: 1px solid var(--mail-border);
   border-radius: 8px;
-  box-shadow: 0 6px 15px #452d2840;
+  box-shadow: 0 8px 24px #24324320;
   font-size: 14px;
 }
 
@@ -348,7 +331,7 @@
 }
 
 .label-menu label:hover {
-  background: #faeed7;
+  background: #f3f3ef;
 }
 
 .label-menu input[type='checkbox'] {
@@ -418,7 +401,7 @@
 }
 
 .letter-body {
-  border-top: 1px dashed #c8aa84;
+  border-top: 1px solid var(--mail-border);
   padding-top: 20px;
   margin-top: 20px;
 }
@@ -514,11 +497,10 @@
   align-items: center;
   min-height: 38px;
   padding: 6px 16px 8px;
-  color: #fffdf0;
-  background: #416958;
-  border: 1px solid #254436;
-  border-radius: 6px;
-  box-shadow: inset 0 1px #ffffff38, inset 0 -3px #1836285e, 0 2px #5839271a;
+  color: #fff;
+  background: #263b56;
+  border: 0;
+  border-radius: 7px;
   font-size: 14px;
   font-weight: 650;
   cursor: pointer;
@@ -526,7 +508,7 @@
 
 .letter-button[aria-disabled='true'] { opacity: .65; cursor: wait; }
 
-.letter-button:hover:not(:disabled) { background: #365c4d; }
+.letter-button:hover:not(:disabled) { background: #344e6c; }
 .letter-button:active:not(:disabled) { translate: 0 1px; }
 
 .reply-status {
@@ -582,10 +564,10 @@
   padding: 10px;
   min-height: 56px;
   max-height: 28dvh;
-  border: 1px solid #bda88b;
+  border: 1px solid var(--mail-border);
   border-radius: 6px;
   resize: vertical;
-  background: #fffdf8;
+  background: #fffefa;
   color: var(--letter-ink);
   font: inherit;
   line-height: 1.5;
@@ -598,7 +580,6 @@
   .sender-email { display: none; }
   .letter-address { flex-wrap: wrap; gap: 4px 12px; }
   .letter-date { width: 100%; padding-left: 52px; }
-  .postmark { width: 68px; height: 44px; }
   .letter-pager { margin: 0; padding: 0; border: 0; }
   .letter-button { padding-inline: 11px; }
   .letter-page { padding-block: 18px; }
@@ -611,16 +592,13 @@
   .letter-button { padding-inline: 8px; }
   .reply-summary .letter-button .mail-icon { display: none; }
   .letter-navigation .mail-icon { width: 18px; }
-  .letter-subject { gap: 8px; }
   .label-menu { left: 10px; width: calc(100% - 20px); }
 }
 
 @media (max-height: 480px) {
   .letter-toolbar, .letter-footer { min-height: 0; padding-block: 5px; }
   .letter-page { padding-block: 12px; }
-  .letter-subject { margin-bottom: 8px; }
-  .letter-subject h2 { font-size: 21px; }
-  .postmark { width: 64px; height: 38px; }
+  .letter-subject h2 { font-size: 21px; margin-bottom: 8px; }
   .applied-labels { margin-top: 8px; }
   .letter-body { padding-top: 12px; margin-top: 12px; }
 }

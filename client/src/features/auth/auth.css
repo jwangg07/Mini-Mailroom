@@ -101,15 +101,9 @@ h1 {
   display: none;
 }
 
-.account-avatar {
-  display: grid;
-  place-items: center;
+.account-menu .mail-avatar {
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: #315d43;
-  color: #fff;
-  font-weight: 650;
 }
 
 .account-popover {

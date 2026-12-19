@@ -5,9 +5,8 @@ import EmailBody from './EmailBody'
 import LabelPicker from './LabelPicker'
 import { MailIcon, MailTool } from './MailIcon'
 import { correspondent, displayDate, fileSize, gmailUrl } from './mailPresentation'
-import { Postmark } from './Postage'
 import ReplyBox from './ReplyBox'
-import SenderStamp from './SenderStamp'
+import { MailAvatar } from './MailAvatar'
 import type { MailFolder, MailLabel, MailMessage } from './types'
 import type { MoveAction } from './useMessageReader'
 
@@ -23,13 +22,12 @@ type MessageDetailProps = {
   onLabelChange: (id: string, applied: boolean) => void
   folderName?: string
   folder?: MailFolder
-  panelActions?: ReactNode
   pager?: ReactNode
 }
 
 export default function MessageDetail({
   message, labels, labelsError, error, updating, onClose, onRetryLabels, onMove, onLabelChange,
-  folderName = 'Inbox', folder = 'inbox', panelActions, pager,
+  folderName = 'Inbox', folder = 'inbox', pager,
 }: MessageDetailProps) {
   const [plain, setPlain] = useState(false)
   const [details, setDetails] = useState(false)
@@ -61,18 +59,15 @@ export default function MessageDetail({
         {trash
           ? <MailTool icon="restore" label="Restore from Trash" busy={updating} onClick={() => onMove('restore')} />
           : <MailTool icon="trash" className="trash-tool" label="Move to Trash" busy={updating} onClick={() => onMove('trash')} />}
-        <span className="mail-spacer" />
-        {panelActions}
       </header>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="letter-scroll" tabIndex={0} role="region" aria-label="Message contents">
         <div className="letter-page">
           <div className="letter-subject">
             <h2 dir="auto">{message.subject || '(No subject)'}</h2>
-            <Postmark />
           </div>
           <div className="letter-address">
-            <SenderStamp header={message.from} />
+            <MailAvatar header={message.from} />
             <div className="sender-details">
               <strong title={message.from}>
                 <bdi>{sender.name || 'Unknown sender'}</bdi>

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { MailIcon } from '../mail/MailIcon'
 import { getLabels } from '../mail/api'
 import type { MailFolder, MailLabel } from '../mail/types'
-import MailHeading from './MailHeading'
+import MailNavigation from './MailNavigation'
+import type { MailNavigationProps } from './MailNavigation'
 import RoomFolder from './RoomFolder'
-import { stationForFolder } from './roomLayout'
+import { stationForFolder, stations } from './roomLayout'
 import type { Station } from './roomLayout'
 
 const folders = [
@@ -20,7 +20,7 @@ type Destination =
   | { folder: Exclude<MailFolder, 'label'>; title: string; labelId?: undefined }
   | { folder: 'label'; title: string; labelId: string }
 
-export default function RoomOrganizer({ panelActions, onTask }: { panelActions: ReactNode; onTask: (station: Station) => void }) {
+export default function RoomOrganizer({ navigation, onTask }: { navigation: MailNavigationProps; onTask: (station: Station) => void }) {
   const [destination, setDestination] = useState<Destination | null>(null)
   const [labels, setLabels] = useState<MailLabel[] | null>(null)
   const [error, setError] = useState('')
@@ -46,16 +46,26 @@ export default function RoomOrganizer({ panelActions, onTask }: { panelActions: 
   }, [destination])
 
   function open(next: Destination, from: HTMLButtonElement) {
+    const station = stationForFolder(next.folder)
+    if (station !== 'organizer') {
+      navigation.onNavigate(station)
+      return
+    }
     opener.current = from
-    onTask(stationForFolder(next.folder))
+    onTask(station)
     setDestination(next)
   }
 
   return (
     <>
-      {!destination && <MailHeading title="Organizer">{panelActions}</MailHeading>}
+      {!destination && <MailNavigation {...navigation} />}
       <div className="room-panel-scroll room-organizer" hidden={destination !== null}>
-        <h2>Folders</h2>
+        <div className="organizer-heading">
+          <h2>All folders</h2>
+          <button type="button" aria-haspopup="dialog" onClick={() => navigation.onNavigate('assistant')}>
+            Ask {stations.assistant.label}
+          </button>
+        </div>
         <ul className="room-organizer-list folder-index">
           {folders.map((folder) => (
             <li key={folder.folder}>
@@ -102,7 +112,7 @@ export default function RoomOrganizer({ panelActions, onTask }: { panelActions: 
           )}
       </div>
       {destination && (
-        <RoomFolder {...destination} onTask={onTask} panelActions={panelActions} onFolders={() => {
+        <RoomFolder {...destination} onTask={onTask} navigation={navigation} onFolders={() => {
           setDestination(null)
           onTask('organizer')
         }} />
